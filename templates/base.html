@@ -20,7 +20,7 @@
       <a href="{{ url_for('dashboard') }}">▤ <span>监控项目</span></a>
       <a href="{{ url_for('groups_manage') }}" class="{{ 'active' if request.endpoint in ['groups_manage','group_edit','group_delete','group_move'] else '' }}">▦ <span>监控分组</span></a>
       <a href="{{ url_for('events') }}" class="{{ 'active' if request.endpoint=='events' else '' }}">◷ <span>故障事件</span></a>
-      <a href="https://jd.xccde.nyc.mn" target="_blank" rel="noopener">✎ <span>反馈问题</span></a>
+      <a href="https://jd.xccde.nyc.mn" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> <span>反馈问题</span></a>
     </nav>
     <div class="side-bottom">
       <small>PYMONITOR TECH · 4.1</small>
