@@ -212,3 +212,4 @@ html.view-desktop .stats-grid{grid-template-columns:repeat(2,1fr)}
   .stat-card{min-height:132px}
   .stat-wave{width:120px;height:44px}
 }
+.top-admin{display:inline-flex;align-items:center;gap:7px}
