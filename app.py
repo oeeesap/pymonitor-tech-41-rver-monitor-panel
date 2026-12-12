@@ -510,6 +510,25 @@ def dashboard():
                            offline=offline, avg_latency=avg_latency)
 
 
+
+@app.route("/offline")
+@login_required
+def offline_monitors():
+    with db() as con:
+        rows = con.execute("""
+            SELECT m.*,
+              (SELECT status FROM checks c WHERE c.monitor_id=m.id ORDER BY checked_at DESC,id DESC LIMIT 1) AS last_status,
+              (SELECT response_time FROM checks c WHERE c.monitor_id=m.id ORDER BY checked_at DESC,id DESC LIMIT 1) AS last_latency,
+              (SELECT checked_at FROM checks c WHERE c.monitor_id=m.id ORDER BY checked_at DESC,id DESC LIMIT 1) AS last_checked,
+              (SELECT message FROM checks c WHERE c.monitor_id=m.id ORDER BY checked_at DESC,id DESC LIMIT 1) AS last_message,
+              (SELECT started_at FROM incidents i WHERE i.monitor_id=m.id AND i.status='open' ORDER BY i.id DESC LIMIT 1) AS incident_since
+            FROM monitors m
+            WHERE (SELECT status FROM checks c WHERE c.monitor_id=m.id ORDER BY checked_at DESC,id DESC LIMIT 1)='down'
+            ORDER BY m.id DESC
+        """).fetchall()
+    return render_template("offline.html", monitors=rows)
+
+
 @app.route("/monitors/new", methods=["GET", "POST"])
 @app.route("/monitors/<int:monitor_id>/edit", methods=["GET", "POST"])
 @login_required

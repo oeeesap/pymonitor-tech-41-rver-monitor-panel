@@ -9,6 +9,7 @@
 </head>
 <body>
 <div class="app-shell">
+  <button type="button" class="view-toggle" id="viewToggle" title="切换手机版/电脑版">电脑版</button>
   <button type="button" class="dock-toggle" id="dockToggle" aria-label="打开菜单" aria-expanded="false">☰</button>
   <aside class="sidebar" id="dockPanel">
     <a class="brand" href="{{ url_for('dashboard') }}"><svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PyMonitor" focusable="false"><defs><linearGradient id="pymonitor-shield" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#42e695"/><stop offset="1" stop-color="#16a66a"/></linearGradient></defs><path d="M32 4 55 13v17c0 15-9 25-23 31C18 55 9 45 9 30V13L32 4Z" fill="url(#pymonitor-shield)"/><path d="M15 33h10l5-10 7 19 6-11h7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>PyMonitor</span></a>
@@ -42,5 +43,14 @@ b.addEventListener('click',function(){setOpen(!p.classList.contains('open'));});
 document.addEventListener('click',function(e){if(p.classList.contains('open')&&!p.contains(e.target)&&e.target!==b)setOpen(false);});
 function onScroll(){b.classList.toggle('at-top',window.scrollY<80);}
 window.addEventListener('scroll',onScroll,{passive:true});onScroll();})();
+</script>
+<script>
+(function(){var b=document.getElementById('viewToggle');if(!b)return;var meta=document.querySelector('meta[name=viewport]');
+function apply(mode){document.documentElement.classList.toggle('view-desktop',mode==='desktop');document.documentElement.classList.toggle('view-mobile',mode==='mobile');
+if(meta)meta.setAttribute('content',mode==='desktop'?'width=1280':'width=device-width, initial-scale=1');
+b.textContent=mode==='desktop'?'手机版':'电脑版';try{localStorage.setItem('pymonitor-view',mode)}catch(e){}}
+var saved='';try{saved=localStorage.getItem('pymonitor-view')||''}catch(e){}
+apply(saved==='desktop'?'desktop':'mobile');
+b.addEventListener('click',function(){apply(document.documentElement.classList.contains('view-desktop')?'mobile':'desktop');});})();
 </script>
 </body></html>

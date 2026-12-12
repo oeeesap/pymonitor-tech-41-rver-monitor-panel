@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}离线服务详情 · PyMonitor{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">OFFLINE SERVICES</div><h1>离线服务<span class="accent">.</span></h1><p class="muted">共 {{ monitors|length }} 个服务当前离线，点击查看每个项目的详情</p></div><a class="btn ghost" href="{{ url_for('dashboard') }}">← 返回总览</a></div>
+{% if monitors %}
+<div class="monitor-grid">
+{% for m in monitors %}
+<article class="monitor-card down">
+  <div class="monitor-top"><div class="monitor-symbol">{{ m.name[:1]|upper }}<i class="symbol-dot"></i></div><div class="monitor-title"><h3>{{ m.name }}</h3><a href="{{ m.url }}" target="_blank" rel="noopener">{{ m.url }}</a><span class="status-pill down">● 离线</span></div><div class="monitor-latency"><strong>{{ display_reason(m.last_message) }}</strong></div></div>
+  <div class="monitor-metrics"><div><span>检测类型</span><strong>{{ m.monitor_type|upper }}</strong></div><div><span>最近检测</span><strong>{{ format_time(m.last_checked,m.timezone) }}</strong></div><div><span>故障开始</span><strong>{{ format_time(m.incident_since,m.timezone) if m.incident_since else '—' }}</strong></div></div>
+  <div class="card-actions"><a href="{{ url_for('monitor_detail',monitor_id=m.id) }}">查看全部详情 →</a><a href="{{ url_for('monitor_form',monitor_id=m.id) }}">编辑</a></div>
+</article>
+{% endfor %}
+</div>
+{% else %}
+<div class="empty-state"><div class="empty-icon">✓</div><h3>全部在线</h3><p>当前没有离线服务。</p></div>
+{% endif %}
+{% endblock %}
