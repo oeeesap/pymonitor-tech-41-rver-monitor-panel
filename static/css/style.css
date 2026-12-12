@@ -249,3 +249,7 @@ html.view-desktop .stats-grid{width:100%}
 html.view-desktop .stat-card{width:100%}
 html.view-desktop .monitor-grid{grid-template-columns:1fr!important;width:100%}
 html.view-desktop .monitor-card,html.view-desktop .panel,html.view-desktop .rate-card,html.view-desktop .server-card{width:100%}
+
+/* View toggle auto-hide, reveals on hover/touch near corner */
+.view-toggle{opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .3s,transform .3s}
+.view-toggle:hover,.view-toggle:focus,.view-toggle.show{opacity:1;transform:none;pointer-events:auto}
