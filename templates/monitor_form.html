@@ -5,7 +5,17 @@
   <div class="form-grid">
     <div class="field full"><label>监控名称</label><input name="name" required value="{{ monitor.name if monitor else '' }}" placeholder="例如：中国官方网站"></div>
     <div class="field full"><label>监控地址</label><input name="url" required value="{{ monitor.url if monitor else '' }}" placeholder="https://example.com 或 host:port"></div>
-    <div class="field"><label>检测类型</label><select name="monitor_type">{% for kind in ['http','https','tcp','ping'] %}<option value="{{ kind }}" {% if monitor and monitor.monitor_type==kind %}selected{% endif %}>{{ kind|upper }}</option>{% endfor %}</select></div>
+    <div class="field"><label>检测类型</label><select name="monitor_type">{% for kind in ['http','https','tcp','mysql','mariadb','ping'] %}<option value="{{ kind }}" {% if monitor and monitor.monitor_type==kind %}selected{% endif %}>{{ kind|upper }}</option>{% endfor %}</select></div>
+
+    <style>
+      .db-monitor-field textarea { width:100%; min-width:0; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px 13px; font:inherit; resize:vertical; }
+      .db-monitor-field textarea:focus { outline:1px solid var(--cyan); }
+    </style>
+    <div class="field full db-monitor-field"><label>数据库用户名</label><input name="db_username" autocomplete="off" value="{{ db_cfg.get('username', '') }}"></div>
+    <div class="field db-monitor-field"><label>数据库密码</label><input type="password" name="db_password" autocomplete="new-password" placeholder="{{ '已保存，留空保持不变' if db_password_configured else '数据库密码（可为空密码）' }}"></div>
+    <div class="field db-monitor-field"><label>数据库名称（可选）</label><input name="db_database" value="{{ db_cfg.get('database', '') }}"></div>
+    <div class="field db-monitor-field"><label>数据库 TLS</label><select name="db_tls_mode">{% for value, label in [('required', '要求加密'), ('verify_identity', '加密并验证证书及主机名'), ('disabled', '不加密（仅可信内网）')] %}<option value="{{ value }}" {% if db_cfg.get('tls_mode', 'required') == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="field full db-monitor-field"><label>CA 证书（可选，PEM）</label><textarea name="db_ca_cert" rows="3">{{ db_cfg.get('ca_cert', '') }}</textarea></div>
     <div class="field"><label>所属分组</label><select name="group_id"><option value="">未分组</option>{% for g in groups %}<option value="{{ g.id }}" {% if monitor and monitor.group_id==g.id %}selected{% endif %}>{{ g.name }}</option>{% endfor %}</select><small>可在监控分组页面创建和调整分组</small></div>
     <div class="field"><label>项目时区</label><input name="timezone" list="timezones" value="{{ monitor.timezone if monitor else default_timezone }}" required><datalist id="timezones"><option>Asia/Shanghai</option><option>Asia/Tokyo</option><option>Asia/Singapore</option><option>America/New_York</option><option>America/Los_Angeles</option><option>Europe/London</option><option>Europe/Berlin</option><option>UTC</option></datalist><small>使用 IANA 时区名称；新项目默认 Asia/Shanghai</small></div>
     <div class="field"><label>检测间隔（秒）</label><input type="number" min="30" max="3600" name="interval_seconds" value="{{ monitor.interval_seconds if monitor else 60 }}"></div>
@@ -14,4 +24,23 @@
   </div>
   <div class="form-actions"><button class="btn primary">保存监控项目</button><a class="btn ghost" href="{{ url_for('dashboard') }}">取消</a></div>
 </form>
+
+<script>
+(() => {
+  const type = document.querySelector('select[name="monitor_type"]');
+  const target = document.querySelector('input[name="url"]');
+  function update() {
+    const database = ['mysql', 'mariadb'].includes(type.value);
+    document.querySelectorAll('.db-monitor-field').forEach(field => {
+      field.hidden = !database;
+      field.style.display = database ? '' : 'none';
+      field.querySelectorAll('input,select,textarea').forEach(input => { input.disabled = !database; });
+    });
+    document.querySelector('input[name="db_username"]').required = database;
+    target.placeholder = database ? 'db.example.com:3306 或 [IPv6]:3306' : type.value === 'ping' ? '例如 1.1.1.1 或 example.com' : 'https://example.com 或 host:port';
+  }
+  type.addEventListener('change', update);
+  update();
+})();
+</script>
 {% endblock %}

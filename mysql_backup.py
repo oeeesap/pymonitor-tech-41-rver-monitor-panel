@@ -325,7 +325,7 @@ def restore_backup(config, sqlite_conn, backup_id, safety_path):
             if table not in grouped:
                 raise ValueError("备份中存在未知数据表")
             data = json.loads(item["payload"])
-            if not isinstance(data, dict) or not set(data).issubset(REQUIRED_COLUMNS[table]):
+            if not isinstance(data, dict) or not set(data).issubset(REQUIRED_COLUMNS[table] | ({"db_config_enc"} if table == "monitors" else set())):
                 raise ValueError("备份字段校验失败：" + table)
             if not REQUIRED_COLUMNS[table].issubset(data):
                 raise ValueError("备份字段不完整：" + table)

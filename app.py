@@ -24,6 +24,8 @@ import base64
 import hashlib as _hashlib
 import ijson
 import mysql_backup
+# PyMonitor database-monitor extension v1
+import monitor_extensions
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR", os.path.join(BASE_DIR, "data"))
@@ -122,6 +124,9 @@ def init_db():
                 "INSERT INTO users(username,password_hash,created_at) VALUES(?,?,?)",
                 (ADMIN_USER, generate_password_hash(ADMIN_PASSWORD), int(time.time()))
             )
+        cols = {r["name"] for r in con.execute("PRAGMA table_info(monitors)")}
+        if "db_config_enc" not in cols:
+            con.execute("ALTER TABLE monitors ADD COLUMN db_config_enc TEXT NOT NULL DEFAULT ''")
         # Add missing timezone column when upgrading an early 4.0 database.
         cols = {r["name"] for r in con.execute("PRAGMA table_info(monitors)")}
         if "timezone" not in cols:
@@ -320,10 +325,12 @@ def check_ping(target, timeout):
 def perform_check(monitor):
     kind = monitor["monitor_type"]
     timeout = int(monitor["timeout_seconds"])
+    if kind in ("mysql", "mariadb"):
+        return monitor_extensions.check_database(monitor, SECRET_KEY)
     if kind == "tcp":
         return check_tcp(monitor["url"], timeout)
     if kind == "ping":
-        return check_ping(monitor["url"], timeout)
+        return monitor_extensions.check_ping(monitor["url"], timeout)
     return check_http(monitor["url"], timeout)
 
 
@@ -516,10 +523,13 @@ def monitor_form(monitor_id=None):
         enabled = 1 if request.form.get("enabled") == "on" else 0
         raw_group_id = request.form.get("group_id", "").strip()
         group_id = int(raw_group_id) if raw_group_id.isdigit() else None
+        db_config_enc, config_error = monitor_extensions.prepare_config(request.form, monitor, SECRET_KEY, kind, target)
         if not name or not target:
             flash("监控名称和地址不能为空", "error")
-        elif kind not in ("http", "https", "tcp", "ping"):
+        elif kind not in ("http", "https", "tcp", "ping", "mysql", "mariadb"):
             flash("监控类型无效", "error")
+        elif config_error:
+            flash(config_error, "error")
         elif not valid_timezone(tz):
             flash("时区无效，请使用 IANA 时区名称，例如 Asia/Shanghai", "error")
         elif kind in ("http", "https") and not target.startswith(("http://", "https://")):
@@ -534,17 +544,23 @@ def monitor_form(monitor_id=None):
                     group_id = None
                 if monitor:
                     con.execute("""UPDATE monitors SET name=?,url=?,monitor_type=?,interval_seconds=?,
-                                   timeout_seconds=?,timezone=?,enabled=?,group_id=? WHERE id=?""",
-                                (name,target,kind,interval,timeout,tz,enabled,group_id,monitor_id))
+                                   timeout_seconds=?,timezone=?,enabled=?,group_id=?,db_config_enc=? WHERE id=?""",
+                                (name,target,kind,interval,timeout,tz,enabled,group_id,db_config_enc,monitor_id))
                 else:
-                    con.execute("""INSERT INTO monitors(name,url,monitor_type,interval_seconds,timeout_seconds,timezone,enabled,created_at,group_id)
-                                   VALUES(?,?,?,?,?,?,?,?,?)""",
-                                (name,target,kind,interval,timeout,tz,enabled,utc_now(),group_id))
+                    con.execute("""INSERT INTO monitors(name,url,monitor_type,interval_seconds,timeout_seconds,timezone,enabled,created_at,group_id,db_config_enc)
+                                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                                (name,target,kind,interval,timeout,tz,enabled,utc_now(),group_id,db_config_enc))
             flash("监控项目已保存", "success")
             return redirect(url_for("dashboard"))
     with db() as con:
         groups = con.execute("SELECT * FROM groups ORDER BY sort_order,id").fetchall()
-    return render_template("monitor_form.html", monitor=monitor, groups=groups,
+    db_cfg = {}
+    try:
+        db_cfg = monitor_extensions.load_config(monitor, SECRET_KEY) if monitor else {}
+    except ValueError as exc:
+        flash(str(exc), "error")
+    db_password_configured = bool(db_cfg.pop("password", ""))
+    return render_template("monitor_form.html", db_cfg=db_cfg, db_password_configured=db_password_configured, monitor=monitor, groups=groups,
                            default_timezone=DEFAULT_TIMEZONE)
 
 
@@ -975,7 +991,7 @@ def restore_json():
             allowed = {
                 "users":{"id","username","password_hash","created_at"},
                 "groups":{"id","name","sort_order","created_at"},
-                "monitors":{"id","name","url","monitor_type","interval_seconds","timeout_seconds","timezone","enabled","created_at","group_id"},
+                "monitors":{"id","name","url","monitor_type","interval_seconds","timeout_seconds","timezone","enabled","created_at","group_id","db_config_enc"},
                 "checks":{"id","monitor_id","checked_at","status","response_time","status_code","message"},
                 "incidents":{"id","monitor_id","started_at","ended_at","status","reason"},
                 "app_settings":{"key","value"},
