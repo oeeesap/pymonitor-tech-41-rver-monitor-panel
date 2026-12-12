@@ -84,7 +84,8 @@ def init_db():
             timezone TEXT NOT NULL DEFAULT 'Asia/Shanghai',
             enabled INTEGER NOT NULL DEFAULT 1,
             created_at INTEGER NOT NULL,
-            group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL
+            group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL,
+            expected_status_codes TEXT NOT NULL DEFAULT '200-399'
         );
         CREATE TABLE IF NOT EXISTS checks (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -133,6 +134,9 @@ def init_db():
             con.execute("ALTER TABLE monitors ADD COLUMN timezone TEXT NOT NULL DEFAULT 'Asia/Shanghai'")
         if "group_id" not in cols:
             con.execute("ALTER TABLE monitors ADD COLUMN group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL")
+        cols = {r["name"] for r in con.execute("PRAGMA table_info(monitors)")}
+        if "expected_status_codes" not in cols:
+            con.execute("ALTER TABLE monitors ADD COLUMN expected_status_codes TEXT NOT NULL DEFAULT '200-399'")
 
 
 def utc_now():
@@ -275,13 +279,13 @@ def notify_telegram(text, event="down"):
         log.warning("Telegram notification failed: %s", exc)
 
 
-def check_http(target, timeout):
+def check_http(target, timeout, expected_status_codes="200-399"):
     start = time.perf_counter()
     try:
         response = requests.get(target, timeout=timeout, allow_redirects=True,
                                 headers={"User-Agent": "PyMonitor-Tech/4.1"})
         elapsed = (time.perf_counter() - start) * 1000
-        ok = 200 <= response.status_code < 400
+        ok = monitor_extensions.status_code_is_expected(response.status_code, expected_status_codes)
         return ("up" if ok else "down", round(elapsed, 2), response.status_code,
                 f"HTTP {response.status_code}" if ok else f"HTTP {response.status_code}")
     except requests.RequestException as exc:
@@ -331,7 +335,8 @@ def perform_check(monitor):
         return check_tcp(monitor["url"], timeout)
     if kind == "ping":
         return monitor_extensions.check_ping(monitor["url"], timeout)
-    return check_http(monitor["url"], timeout)
+    expected = monitor["expected_status_codes"] if "expected_status_codes" in monitor.keys() else "200-399"
+    return check_http(monitor["url"], timeout, expected)
 
 
 def record_check(monitor, result):
@@ -524,12 +529,21 @@ def monitor_form(monitor_id=None):
         raw_group_id = request.form.get("group_id", "").strip()
         group_id = int(raw_group_id) if raw_group_id.isdigit() else None
         db_config_enc, config_error = monitor_extensions.prepare_config(request.form, monitor, SECRET_KEY, kind, target)
+        try:
+            expected_status_codes = monitor_extensions.parse_expected_status_codes(
+                request.form.get("expected_status_codes", ""))
+            status_codes_error = None
+        except ValueError as exc:
+            expected_status_codes = "200-399"
+            status_codes_error = str(exc)
         if not name or not target:
             flash("监控名称和地址不能为空", "error")
         elif kind not in ("http", "https", "tcp", "ping", "mysql", "mariadb"):
             flash("监控类型无效", "error")
         elif config_error:
             flash(config_error, "error")
+        elif status_codes_error:
+            flash(status_codes_error, "error")
         elif not valid_timezone(tz):
             flash("时区无效，请使用 IANA 时区名称，例如 Asia/Shanghai", "error")
         elif kind in ("http", "https") and not target.startswith(("http://", "https://")):
@@ -544,12 +558,12 @@ def monitor_form(monitor_id=None):
                     group_id = None
                 if monitor:
                     con.execute("""UPDATE monitors SET name=?,url=?,monitor_type=?,interval_seconds=?,
-                                   timeout_seconds=?,timezone=?,enabled=?,group_id=?,db_config_enc=? WHERE id=?""",
-                                (name,target,kind,interval,timeout,tz,enabled,group_id,db_config_enc,monitor_id))
+                                   timeout_seconds=?,timezone=?,enabled=?,group_id=?,db_config_enc=?,expected_status_codes=? WHERE id=?""",
+                                (name,target,kind,interval,timeout,tz,enabled,group_id,db_config_enc,expected_status_codes,monitor_id))
                 else:
-                    con.execute("""INSERT INTO monitors(name,url,monitor_type,interval_seconds,timeout_seconds,timezone,enabled,created_at,group_id,db_config_enc)
-                                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                                (name,target,kind,interval,timeout,tz,enabled,utc_now(),group_id,db_config_enc))
+                    con.execute("""INSERT INTO monitors(name,url,monitor_type,interval_seconds,timeout_seconds,timezone,enabled,created_at,group_id,db_config_enc,expected_status_codes)
+                                   VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                                (name,target,kind,interval,timeout,tz,enabled,utc_now(),group_id,db_config_enc,expected_status_codes))
             flash("监控项目已保存", "success")
             return redirect(url_for("dashboard"))
     with db() as con:
@@ -991,7 +1005,7 @@ def restore_json():
             allowed = {
                 "users":{"id","username","password_hash","created_at"},
                 "groups":{"id","name","sort_order","created_at"},
-                "monitors":{"id","name","url","monitor_type","interval_seconds","timeout_seconds","timezone","enabled","created_at","group_id","db_config_enc"},
+                "monitors":{"id","name","url","monitor_type","interval_seconds","timeout_seconds","timezone","enabled","created_at","group_id","db_config_enc","expected_status_codes"},
                 "checks":{"id","monitor_id","checked_at","status","response_time","status_code","message"},
                 "incidents":{"id","monitor_id","started_at","ended_at","status","reason"},
                 "app_settings":{"key","value"},

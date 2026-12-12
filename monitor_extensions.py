@@ -15,6 +15,64 @@ from cryptography.fernet import Fernet, InvalidToken
 
 DATABASE_TYPES = {"mysql", "mariadb"}
 
+DEFAULT_EXPECTED_STATUS_CODES = "200-399"
+
+
+def parse_expected_status_codes(value):
+    """Normalize an expected-status-code rule such as '200,201,301-302,2xx'.
+
+    Returns the normalized rule string. Raises ValueError with a user-facing
+    message when the rule is empty or contains an invalid token.
+    """
+    raw = str(value or "").strip()
+    if not raw:
+        return DEFAULT_EXPECTED_STATUS_CODES
+    tokens = [t for t in re.split(r"[\s,，;；]+", raw) if t]
+    normalized = []
+    for token in tokens:
+        token = token.lower()
+        if re.fullmatch(r"[1-5]xx", token):
+            start = int(token[0]) * 100
+            item = f"{start}-{start + 99}"
+        elif re.fullmatch(r"\d{3}", token):
+            code = int(token)
+            if not 100 <= code <= 599:
+                raise ValueError(f"有效状态码无效：{token}，状态码应在 100-599 之间")
+            item = token
+        else:
+            match = re.fullmatch(r"(\d{3})-(\d{3})", token)
+            if not match:
+                raise ValueError(f"有效状态码格式无效：{token}，例如 200,201,301-302 或 200-399")
+            start, end = int(match.group(1)), int(match.group(2))
+            if not (100 <= start <= 599 and 100 <= end <= 599) or start > end:
+                raise ValueError(f"有效状态码范围无效：{token}，应在 100-599 之间且起始不大于结束")
+            item = token
+        if item not in normalized:
+            normalized.append(item)
+    if not normalized:
+        return DEFAULT_EXPECTED_STATUS_CODES
+    return ",".join(normalized)
+
+
+def status_code_is_expected(code, expected):
+    """Return True when an HTTP status code matches the expected rule."""
+    try:
+        rule = parse_expected_status_codes(expected)
+    except ValueError:
+        rule = DEFAULT_EXPECTED_STATUS_CODES
+    try:
+        code = int(code)
+    except (TypeError, ValueError):
+        return False
+    for token in rule.split(","):
+        if "-" in token:
+            start, end = token.split("-", 1)
+            if int(start) <= code <= int(end):
+                return True
+        elif code == int(token):
+            return True
+    return False
+
 
 def cipher(secret):
     key = hashlib.pbkdf2_hmac("sha256", secret.encode(), b"PyMonitor-monitor-credentials-v1", 180000, 32)

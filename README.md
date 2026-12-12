@@ -4,7 +4,7 @@
 
 ## 当前包含
 - Flask 管理后台与管理员登录
-- HTTP / HTTPS / TCP / Ping 检测
+- HTTP / HTTPS / TCP / Ping 检测；HTTP/HTTPS 可自定义有效状态码（如 `200,201,301-302`、`2xx,404`，默认 `200-399`）
 - SQLite 检测记录与故障事件
 - 每个监控项目独立 IANA 时区，新项目默认 `Asia/Shanghai`
 - UTC Unix 时间戳存储，按项目时区显示

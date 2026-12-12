@@ -18,6 +18,7 @@
     <div class="field full db-monitor-field"><label>CA 证书（可选，PEM）</label><textarea name="db_ca_cert" rows="3">{{ db_cfg.get('ca_cert', '') }}</textarea></div>
     <div class="field"><label>所属分组</label><select name="group_id"><option value="">未分组</option>{% for g in groups %}<option value="{{ g.id }}" {% if monitor and monitor.group_id==g.id %}selected{% endif %}>{{ g.name }}</option>{% endfor %}</select><small>可在监控分组页面创建和调整分组</small></div>
     <div class="field"><label>项目时区</label><input name="timezone" list="timezones" value="{{ monitor.timezone if monitor else default_timezone }}" required><datalist id="timezones"><option>Asia/Shanghai</option><option>Asia/Tokyo</option><option>Asia/Singapore</option><option>America/New_York</option><option>America/Los_Angeles</option><option>Europe/London</option><option>Europe/Berlin</option><option>UTC</option></datalist><small>使用 IANA 时区名称；新项目默认 Asia/Shanghai</small></div>
+    <div class="field full http-monitor-field"><label>有效状态码</label><input name="expected_status_codes" value="{{ monitor.expected_status_codes if monitor and monitor.expected_status_codes else '200-399' }}" placeholder="例如 200,201,301-302 或 200-399"><small>HTTP/HTTPS 检测返回这些状态码时判定为正常；支持单个、范围和 2xx 写法，逗号分隔。留空默认 200-399</small></div>
     <div class="field"><label>检测间隔（秒）</label><input type="number" min="30" max="3600" name="interval_seconds" value="{{ monitor.interval_seconds if monitor else 60 }}"></div>
     <div class="field"><label>超时时间（秒）</label><input type="number" min="3" max="60" name="timeout_seconds" value="{{ monitor.timeout_seconds if monitor else 12 }}"></div>
     <div class="field full checkbox-field"><label><input type="checkbox" name="enabled" {% if not monitor or monitor.enabled %}checked{% endif %}> 启用此监控项目</label></div>
@@ -37,6 +38,12 @@
       field.querySelectorAll('input,select,textarea').forEach(input => { input.disabled = !database; });
     });
     document.querySelector('input[name="db_username"]').required = database;
+    const http = ['http', 'https'].includes(type.value);
+    document.querySelectorAll('.http-monitor-field').forEach(field => {
+      field.hidden = !http;
+      field.style.display = http ? '' : 'none';
+      field.querySelectorAll('input').forEach(input => { input.disabled = !http; });
+    });
     target.placeholder = database ? 'db.example.com:3306 或 [IPv6]:3306' : type.value === 'ping' ? '例如 1.1.1.1 或 example.com' : 'https://example.com 或 host:port';
   }
   type.addEventListener('change', update);
