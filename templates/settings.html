@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% block title %}系统设置 · PyMonitor{% endblock %}
 {% block content %}
 <div class="page-heading"><div><div class="eyebrow">SYSTEM SETTINGS / 05</div><h1>系统设置<span class="accent">.</span></h1><p class="muted">账户安全、通知配置与数据保护</p></div></div>
+<div class="panel settings-panel"><h2>字体大小</h2><p class="muted">调整全站显示字体，保存在本机浏览器。</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn font-size-btn" data-font="xl">大</button><button type="button" class="btn font-size-btn" data-font="md">中</button><button type="button" class="btn font-size-btn" data-font="sm">小</button><button type="button" class="btn font-size-btn" data-font="xs">超小</button></div></div>
 <div class="panel settings-panel"><h2>Telegram 通知设置</h2><p class="muted">面板配置优先于环境变量；留空不会覆盖已经保存的 Token。原有故障与恢复通知触发逻辑保持不变。</p>
 <form method="post" class="form-stack narrow"><input type="hidden" name="action" value="telegram">
 <label>Bot Token</label><input type="password" name="telegram_bot_token" autocomplete="new-password" placeholder="{% if telegram_configured %}已配置（留空保持不变）{% else %}输入 Telegram Bot Token{% endif %}">
