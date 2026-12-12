@@ -22,7 +22,6 @@
       <a href="{{ url_for('events') }}" class="{{ 'active' if request.endpoint=='events' else '' }}">◷ <span>故障事件</span></a>
     </nav>
     <div class="side-bottom">
-      <a href="{{ url_for('settings') }}">⚙ <span>系统设置</span></a>
       <form method="post" action="{{ url_for('logout') }}"><button class="nav-logout">↗ <span>退出登录</span></button></form>
       <small>PYMONITOR TECH · 4.1</small>
     </div>
