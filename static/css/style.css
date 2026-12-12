@@ -44,3 +44,14 @@ svg.brand-mark{width:34px;height:34px;display:inline-block;flex:0 0 auto;object-
 .srv-panel.loading .srv-refresh{animation:srvspin 1s linear infinite}
 @media(max-width:1050px){.srv-panel{grid-template-columns:auto 1fr}.srv-grid{grid-column:1/-1}}
 @media(max-width:700px){.srv-panel{grid-template-columns:1fr;justify-items:start;gap:18px;padding:18px}.srv-flag-wrap{width:72px;height:72px}.srv-flag{width:48px;height:48px}.srv-ip{font-size:22px}.srv-grid{grid-template-columns:1fr;width:100%}}
+/* Navy stat cards */
+.stat-card{border-radius:18px;box-shadow:inset 0 1px 0 #ffffff14,0 10px 28px #00000033}
+.stat-total{background:radial-gradient(120% 160% at 100% 0%,#1d4ed866 0%,transparent 55%),linear-gradient(145deg,#16294d,#0d1b36);border-color:#2b4a7d}
+.stat-online{background:radial-gradient(120% 160% at 100% 0%,#0d948866 0%,transparent 55%),linear-gradient(145deg,#12303d,#0c2130);border-color:#1f5c50}
+.stat-offline{background:radial-gradient(120% 160% at 100% 0%,#be123c59 0%,transparent 55%),linear-gradient(145deg,#2b1e3d,#1a1733);border-color:#5b2a4a}
+.stat-latency{background:radial-gradient(120% 160% at 100% 0%,#7c3aed59 0%,transparent 55%),linear-gradient(145deg,#1e2450,#121a3a);border-color:#3d3a7d}
+.stat-total .stat-icon{background:linear-gradient(145deg,#2563eb,#1e40af);color:#dbeafe;box-shadow:0 6px 18px #2563eb55}
+.stat-online .stat-icon{background:linear-gradient(145deg,#10b981,#047857);color:#d1fae5;box-shadow:0 6px 18px #10b98155}
+.stat-offline .stat-icon{background:linear-gradient(145deg,#f43f5e,#be123c);color:#ffe4e6;box-shadow:0 6px 18px #f43f5e55}
+.stat-latency .stat-icon{background:linear-gradient(145deg,#8b5cf6,#6d28d9);color:#ede9fe;box-shadow:0 6px 18px #8b5cf655}
+.stat-card .stat-label{color:#b9cbe0}.stat-card .stat-note{color:#7e97b4}
