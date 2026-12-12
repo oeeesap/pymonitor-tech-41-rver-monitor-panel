@@ -168,3 +168,14 @@ html.view-desktop .stats-grid{grid-template-columns:repeat(2,1fr)}
 .stat-card{min-height:150px}
 .stat-wave{width:180px;height:56px}
 @media(max-width:700px){.stat-wave{width:110px}}
+
+/* Classic sidebar layout, content pulled left, colors unchanged */
+@media(min-width:861px){
+  .dock-toggle{display:none!important}
+  .sidebar{position:fixed!important;left:0;top:0;bottom:0;width:220px;opacity:1!important;transform:none!important;pointer-events:auto!important;border-radius:0;border-right:1px solid rgba(96,165,250,.22);background:linear-gradient(180deg,rgba(10,22,48,.96),rgba(6,14,34,.96));z-index:40;overflow-y:auto}
+  .page-content{margin-left:220px;max-width:1180px;padding:28px 30px}
+  html.view-desktop .page-content{margin-left:220px;max-width:1180px}
+}
+@media(max-width:860px){
+  .page-content{max-width:100%}
+}
