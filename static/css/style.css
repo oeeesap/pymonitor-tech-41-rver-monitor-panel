@@ -243,3 +243,9 @@ html.view-desktop .stats-grid{grid-template-columns:repeat(4,1fr)!important}
 
 /* Restore 2x2 stat cards */
 .stats-grid,html.view-desktop .stats-grid{grid-template-columns:repeat(2,1fr)!important}
+
+/* Everything stretches to fill right edge */
+html.view-desktop .stats-grid{width:100%}
+html.view-desktop .stat-card{width:100%}
+html.view-desktop .monitor-grid{grid-template-columns:1fr!important;width:100%}
+html.view-desktop .monitor-card,html.view-desktop .panel,html.view-desktop .rate-card,html.view-desktop .server-card{width:100%}
