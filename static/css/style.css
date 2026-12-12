@@ -240,3 +240,6 @@ html.view-desktop .page-content{margin-left:0!important;max-width:none!important
 html.view-desktop .topbar{margin-left:0;width:100%}
 html.view-desktop .monitor-grid{grid-template-columns:repeat(2,1fr)!important}
 html.view-desktop .stats-grid{grid-template-columns:repeat(4,1fr)!important}
+
+/* Restore 2x2 stat cards */
+.stats-grid,html.view-desktop .stats-grid{grid-template-columns:repeat(2,1fr)!important}
