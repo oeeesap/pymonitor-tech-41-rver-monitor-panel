@@ -55,3 +55,21 @@ svg.brand-mark{width:34px;height:34px;display:inline-block;flex:0 0 auto;object-
 .stat-offline .stat-icon{background:linear-gradient(145deg,#f43f5e,#be123c);color:#ffe4e6;box-shadow:0 6px 18px #f43f5e55}
 .stat-latency .stat-icon{background:linear-gradient(145deg,#8b5cf6,#6d28d9);color:#ede9fe;box-shadow:0 6px 18px #8b5cf655}
 .stat-card .stat-label{color:#b9cbe0}.stat-card .stat-note{color:#7e97b4}
+/* Vivid navy dashboard */
+.stat-card{display:flex;align-items:center;gap:16px;padding:22px;overflow:hidden;border-radius:20px}
+.stat-card .stat-icon{width:64px;height:64px;flex:none;border-radius:50%;font-size:27px;margin:0}
+.stat-text{min-width:0;flex:1}
+.stat-card .stat-label{font-size:14px;color:#cfe0f2;font-weight:600}
+.stat-card .stat-value{font-size:36px;line-height:1.15;color:#fff}
+.stat-card .stat-note{font-size:12px;color:#93aacd}
+.stat-wave{width:110px;height:44px;flex:none;filter:drop-shadow(0 0 6px currentColor);opacity:.95}
+.stat-total{background:radial-gradient(130% 180% at 100% 0%,#2563eb8c 0%,transparent 58%),linear-gradient(145deg,#1a3260,#0d1e3f);border-color:#3563b8;box-shadow:inset 0 1px 0 #ffffff22,0 12px 32px #1d4ed84d}
+.stat-online{background:radial-gradient(130% 180% at 100% 0%,#0596698c 0%,transparent 58%),linear-gradient(145deg,#143d42,#0c2633);border-color:#1f7a63;box-shadow:inset 0 1px 0 #ffffff22,0 12px 32px #05966940}
+.stat-offline{background:radial-gradient(130% 180% at 100% 0%,#e11d4880 0%,transparent 58%),linear-gradient(145deg,#3a2148,#1d1838);border-color:#7a3358;box-shadow:inset 0 1px 0 #ffffff22,0 12px 32px #e11d4840}
+.stat-latency{background:radial-gradient(130% 180% at 100% 0%,#9333ea80 0%,transparent 58%),linear-gradient(145deg,#2a2760,#141c42);border-color:#5548a8;box-shadow:inset 0 1px 0 #ffffff22,0 12px 32px #9333ea40}
+.stat-total .stat-icon{background:radial-gradient(circle at 32% 28%,#60a5fa,#1d4ed8 70%);color:#eff6ff;box-shadow:0 0 0 7px #2563eb33,0 10px 24px #2563eb80}
+.stat-online .stat-icon{background:radial-gradient(circle at 32% 28%,#4ade80,#059669 70%);color:#ecfdf5;box-shadow:0 0 0 7px #10b98133,0 10px 24px #10b98180}
+.stat-offline .stat-icon{background:radial-gradient(circle at 32% 28%,#fb7185,#e11d48 70%);color:#fff1f2;box-shadow:0 0 0 7px #f43f5e33,0 10px 24px #f43f5e80}
+.stat-latency .stat-icon{background:radial-gradient(circle at 32% 28%,#c084fc,#7c3aed 70%);color:#faf5ff;box-shadow:0 0 0 7px #a855f733,0 10px 24px #a855f780}
+.srv-panel{border:1.5px solid #2f7bff;border-radius:20px;background:radial-gradient(90% 160% at 85% 0%,#1d4ed866 0%,transparent 55%),linear-gradient(145deg,#13294f,#0b1a33);box-shadow:inset 0 1px 0 #ffffff22,0 0 24px #2563eb55,0 16px 40px #00000055}
+@media(max-width:700px){.stat-card{gap:11px;padding:15px}.stat-card .stat-icon{width:46px;height:46px;font-size:20px}.stat-card .stat-value{font-size:27px}.stat-wave{display:none}}
