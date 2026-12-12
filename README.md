@@ -1,5 +1,7 @@
 # PyMonitor Tech 4.1
 
+> 轻量级服务器监控面板：HTTP/HTTPS/TCP/Ping 检测、故障事件、Telegram 通知、公开状态页，军蓝色玻璃拟态界面，支持字体大小与皮肤自定义。Flask + SQLite + Docker，一键部署到免费云平台。
+
 4.1.0 基于已部署的 PyMonitor Tech 4.0.1 升级。升级前请备份 SQLite 数据库。
 
 ## 当前包含
