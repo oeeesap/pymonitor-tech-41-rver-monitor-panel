@@ -179,3 +179,11 @@ html.view-desktop .stats-grid{grid-template-columns:repeat(2,1fr)}
 @media(max-width:860px){
   .page-content{max-width:100%}
 }
+
+/* Slimmer sidebar for balanced perspective */
+@media(min-width:861px){
+  .sidebar{width:168px;padding:18px 12px}
+  .page-content,html.view-desktop .page-content{margin-left:168px;max-width:1220px;padding:26px 28px}
+  .sidebar .brand{font-size:17px}
+  .sidebar nav a,.sidebar .nav a{font-size:13.5px;padding:9px 10px}
+}
