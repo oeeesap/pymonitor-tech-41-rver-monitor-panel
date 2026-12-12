@@ -161,3 +161,10 @@ html.view-mobile .stat-wave{display:none}
 html.view-desktop .stats-grid{grid-template-columns:repeat(4,1fr)}
 html.view-desktop .monitor-grid{grid-template-columns:repeat(2,1fr)}
 html.view-desktop .stat-wave{display:block}
+
+/* Two-row stat cards on desktop too */
+.stats-grid{grid-template-columns:repeat(2,1fr)}
+html.view-desktop .stats-grid{grid-template-columns:repeat(2,1fr)}
+.stat-card{min-height:150px}
+.stat-wave{width:180px;height:56px}
+@media(max-width:700px){.stat-wave{width:110px}}
