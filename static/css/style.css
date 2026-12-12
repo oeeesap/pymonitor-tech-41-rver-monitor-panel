@@ -73,3 +73,18 @@ svg.brand-mark{width:34px;height:34px;display:inline-block;flex:0 0 auto;object-
 .stat-latency .stat-icon{background:radial-gradient(circle at 32% 28%,#c084fc,#7c3aed 70%);color:#faf5ff;box-shadow:0 0 0 7px #a855f733,0 10px 24px #a855f780}
 .srv-panel{border:1.5px solid #2f7bff;border-radius:20px;background:radial-gradient(90% 160% at 85% 0%,#1d4ed866 0%,transparent 55%),linear-gradient(145deg,#13294f,#0b1a33);box-shadow:inset 0 1px 0 #ffffff22,0 0 24px #2563eb55,0 16px 40px #00000055}
 @media(max-width:700px){.stat-card{gap:11px;padding:15px}.stat-card .stat-icon{width:46px;height:46px;font-size:20px}.stat-card .stat-value{font-size:27px}.stat-wave{display:none}}
+/* Aurora background + online rate ring + status glow */
+body{background:radial-gradient(900px 520px at 85% -5%,#1d4ed84d,transparent 60%),radial-gradient(800px 520px at -10% 30%,#6d28d940,transparent 60%),radial-gradient(700px 500px at 60% 110%,#0e749040,transparent 60%),var(--bg);background-attachment:fixed}
+.rate-card{display:flex;align-items:center;gap:26px;padding:22px 26px;margin:0 0 16px;border:1.5px solid #2b4a7d;border-radius:20px;background:radial-gradient(90% 180% at 100% 0%,#1d4ed859 0%,transparent 55%),linear-gradient(145deg,#152a50,#0c1c38);box-shadow:inset 0 1px 0 #ffffff22,0 14px 36px #00000055}
+.rate-ring{width:118px;height:118px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#38bdf8 calc(var(--rate)*1%),#1e3a5f 0);box-shadow:0 0 26px #38bdf866}
+.rate-ring-inner{width:94px;height:94px;border-radius:50%;background:#0b1a33;display:grid;place-content:center;text-align:center}
+.rate-ring-inner strong{font-size:27px;color:#fff;line-height:1.1}
+.rate-ring-inner span{font-size:11px;color:#93aacd}
+.rate-text h2{margin:0 0 6px;font-size:21px;color:#fff}
+.rate-text p{margin:0;color:#93aacd;font-size:13px}
+.rate-legend{margin-left:auto;display:grid;gap:10px;font-size:14px;color:#dbe7f5}
+.rate-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:9px}
+.dot-up{background:#22e584;box-shadow:0 0 10px #22e584}.dot-down{background:#ff4d6d;box-shadow:0 0 10px #ff4d6d}
+.monitor-card.up{border-color:#1f7a63;box-shadow:inset 0 1px 0 #ffffff14,0 0 18px #10b98133}
+.monitor-card.down{border-color:#7a3358;box-shadow:inset 0 1px 0 #ffffff14,0 0 18px #f43f5e40}
+@media(max-width:700px){.rate-card{gap:16px;padding:16px}.rate-ring{width:88px;height:88px}.rate-ring-inner{width:70px;height:70px}.rate-ring-inner strong{font-size:20px}.rate-text h2{font-size:17px}.rate-legend{font-size:12px}}
