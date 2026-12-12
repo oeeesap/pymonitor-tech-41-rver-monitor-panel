@@ -2,13 +2,13 @@
 {% block content %}
 <div class="login-wrap"><div class="login-card">
   <div class="login-logo"><svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PyMonitor" focusable="false"><defs><linearGradient id="pymonitor-shield" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#42e695"/><stop offset="1" stop-color="#16a66a"/></linearGradient></defs><path d="M32 4 55 13v17c0 15-9 25-23 31C18 55 9 45 9 30V13L32 4Z" fill="url(#pymonitor-shield)"/><path d="M15 33h10l5-10 7 19 6-11h7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-  <div class="eyebrow">SECURE ACCESS / 4.1</div><h1>欢迎回来<span class="accent">.</span></h1>
+  <div class="login-status"><span class="live-dot"></span>监控服务运行中</div><div class="eyebrow">SECURE ACCESS / 4.1</div><h1>欢迎回来<span class="accent">.</span></h1>
   <p class="muted">登录 PyMonitor 智能监控控制台</p>
   <form method="post" class="form-stack">
     <label>管理员账号</label><input name="username" autocomplete="username" required placeholder="请输入管理员账号">
     <label>登录密码</label><input name="password" type="password" autocomplete="current-password" required placeholder="请输入密码">
     <button class="btn primary full">进入监控控制台 <span>→</span></button>
   </form>
-  <div class="login-foot">SECURED MONITORING ENVIRONMENT</div>
+  <svg class="login-wave" viewBox="0 0 320 36" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,28 40,20 80,25 120,12 160,19 200,7 240,15 280,9 320,14" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle r="3" fill="#fff"><animateMotion dur="3.6s" repeatCount="indefinite" path="M0,28 L40,20 L80,25 L120,12 L160,19 L200,7 L240,15 L280,9 L320,14"/></circle></svg><div class="login-foot">SECURED MONITORING ENVIRONMENT</div>
 </div></div>
 {% endblock %}
