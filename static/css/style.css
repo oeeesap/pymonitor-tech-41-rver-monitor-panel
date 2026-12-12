@@ -233,3 +233,10 @@ html.view-desktop .stats-grid{grid-template-columns:repeat(2,1fr)}
   .page-content,html.view-desktop .page-content{max-width:none;width:auto;margin-left:190px;margin-right:0;padding:26px 28px}
   .monitor-grid{grid-template-columns:repeat(auto-fill,minmax(420px,1fr))}
 }
+
+/* Desktop view fills entire width on any screen */
+html.view-desktop .main-area{margin-left:190px;width:calc(100% - 190px)}
+html.view-desktop .page-content{margin-left:0!important;max-width:none!important;width:100%!important;padding:24px 22px}
+html.view-desktop .topbar{margin-left:0;width:100%}
+html.view-desktop .monitor-grid{grid-template-columns:repeat(2,1fr)!important}
+html.view-desktop .stats-grid{grid-template-columns:repeat(4,1fr)!important}
