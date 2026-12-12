@@ -109,3 +109,15 @@ body{background:radial-gradient(900px 520px at 85% -5%,#1d4ed84d,transparent 60%
 .history-bar i.up{background:linear-gradient(180deg,#4ade80,#059669)}
 .history-bar i.down{background:linear-gradient(180deg,#fb7185,#e11d48)}
 @media(max-width:700px){.monitor-symbol{width:46px;height:46px}.mini-wave{width:72px}.monitor-latency strong{font-size:16px}}
+
+/* Full-width layout: no sidebar, no top divider line */
+.sidebar{position:sticky;top:0;width:auto;inset:auto;flex-direction:row;align-items:center;gap:18px;padding:12px 28px;background:#0a1526e6;backdrop-filter:blur(14px);border-right:0;border-bottom:0}
+.brand{padding:0;flex:none}
+.side-label,.side-bottom small{display:none}
+.sidebar nav{display:flex;gap:6px;flex-wrap:wrap}
+.sidebar nav a{padding:9px 13px}
+.side-bottom{margin:0 0 0 auto;display:flex;gap:6px;align-items:center}
+.main-area{margin-left:0}
+.topbar{display:none}
+.page-content{width:100%;max-width:none;padding:26px 28px 50px;margin:0}
+@media(max-width:700px){.sidebar{padding:10px 14px;gap:10px;flex-wrap:wrap}.brand>span:last-child{display:inline}.sidebar nav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto}.sidebar nav a span,.side-bottom>a span,.nav-logout span{display:inline}.sidebar nav a{white-space:nowrap;padding:8px 11px}.page-content{padding:20px 14px 40px}}
