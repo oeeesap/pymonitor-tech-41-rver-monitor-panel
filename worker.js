@@ -33,7 +33,7 @@ function authed(req,env){
   const c=req.headers.get('Cookie')||'';
   return env.ADMIN_PASSWORD&&c.includes('pm_auth='+env.ADMIN_PASSWORD);
 }
-function page(list,admin,cf={},view=''){
+function page(list,admin,cf={},view='',groups=[]){
   if(view==='offline')list=list.filter(m=>!m.up); const up=list.filter(m=>m.up).length, down=list.length-up;
   const avg=list.length?Math.round(list.reduce((a,m)=>a+(m.latency||0),0)/list.length):0;
   const rate=list.length?Math.round(up*100/list.length):0;
@@ -71,7 +71,7 @@ button{padding:12px 16px;border-radius:12px;border:0;background:#2563eb;color:#f
 .mtitle{flex:1;min-width:0}.mtitle h3{margin:0}.mtitle a{color:#7dd3fc;font-size:12px;word-break:break-all}.pill{display:inline-block;margin-top:5px;padding:3px 9px;border-radius:999px;background:rgba(34,229,132,.15);color:#34d399;font-size:12px}.down .pill{background:rgba(255,77,109,.15);color:#fb7185}
 .lat{font-size:20px;font-weight:800;color:#7dd3fc}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.metrics span{display:block;color:#9fc7e8;font-size:12px}.metrics b{font-size:13px}.hist{display:flex;gap:2px;margin-top:12px}.hist i{flex:1;height:18px;border-radius:3px;background:#22e584}.hist i.down{background:#ff4d6d}.hist i.empty{background:rgba(255,255,255,.12)}
 @media(max-width:700px){.side{width:84px;padding:14px 6px}.brand span,.label{display:none}.nav a{flex-direction:column;gap:4px;padding:10px 2px;font-size:11px;text-align:center}.main{padding:14px}.stats{grid-template-columns:1fr 1fr}.stat b{font-size:24px}.sico{width:44px;height:44px}}
-${view==='public'?'#setpanel,form,.proxy{display:none!important}':''}</style></head><body><div class="layout">
+${view==='public'?'#setpanel,#setbtn,form,.proxy,#q,#clock{display:none!important}':''}</style></head><body><div class="layout">
 <aside class="side"><div class="brand"><div class="shield">🛡️</div><span>PyMonitor</span></div><div class="label">MONITORING</div>
 <nav class="nav">
 <a class="active" href="/"><i class="ico c1">🧭</i><span>总览仪表盘</span></a>
@@ -83,7 +83,7 @@ ${view==='public'?'#setpanel,form,.proxy{display:none!important}':''}</style></h
 </nav></aside>
 <main class="main"><h1>${view==='public'?'公开状态页':view==='groups'?'监控分组':view==='offline'?'故障事件':'运行总览'}<span style="color:#38bdf8">.</span></h1><div class="sub">实时掌握所有服务的运行状态 · Workers 边缘节点 · 每分钟自动检测</div>
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px"><input id="q" placeholder="🔍 搜索监控项目…" style="flex:1"><span id="clock" style="align-self:center;color:#9fc7e8"></span></div>
-<div style="position:fixed;left:14px;bottom:14px;z-index:50"><button type="button" style="border-radius:999px;box-shadow:0 0 18px rgba(56,189,248,.6)" onclick="const e=document.getElementById('setpanel');e.style.display=e.style.display==='none'?'block':'none'">⚙️ 设置</button></div>
+<div id="setbtn" style="position:fixed;left:14px;bottom:14px;z-index:50"><button type="button" style="border-radius:999px;box-shadow:0 0 18px rgba(56,189,248,.6)" onclick="const e=document.getElementById('setpanel');e.style.display=e.style.display==='none'?'block':'none'">⚙️ 设置</button></div>
 <div class="srv" id="setpanel" style="display:none;position:fixed;left:14px;bottom:66px;z-index:49;width:min(340px,calc(100vw - 28px));max-height:70vh;overflow:auto;line-height:1.6"><style>#setpanel button{padding:6px 10px;font-size:13px;margin:2px}#setpanel .row{margin:8px 0}#setpanel .lab{color:#9fc7e8;font-size:12px;display:block;margin-bottom:4px}</style><b>⚙️ 设置</b><div class="row"><span class="lab">字体大小</span>${['超大','大','中','小','超小'].map((t,i)=>`<button type="button" onclick="setFont(${[1.5,1.3,1,.9,.8][i]})">${t}</button>`).join('')}</div><div class="row"><span class="lab">皮肤颜色</span>${[['军蓝',''],['夜间','brightness(.75)'],['星云紫','hue-rotate(45deg)'],['翡翠绿','hue-rotate(90deg)'],['胭脂红','hue-rotate(140deg)'],['琥珀金','hue-rotate(190deg)']].map(x=>`<button type="button" onclick="setSkin('${x[1]}')">${x[0]}</button>`).join('')}</div><div style="margin-top:10px"><b>💾 数据备份</b> <a href="/backup" style="color:#7dd3fc">导出备份 JSON</a>
 <div style="margin:6px 0"><input type="file" id="impfile" accept=".json,application/json" style="width:100%"><button type="button" onclick="importFile()">📂 从本地文件恢复</button></div>
 <script>async function importFile(){const f=document.getElementById('impfile').files[0];if(!f){alert('先选备份文件');return}const t=await f.text();const fd=new FormData();fd.append('data',t);await fetch('/restore',{method:'POST',body:fd});location.reload()}</script>
@@ -111,7 +111,8 @@ document.getElementById('q').addEventListener('input',e=>{const v=e.target.value
 </section>
 ${admin?`<form method="post" action="/add"><input name="name" placeholder="名称" required><input name="url" placeholder="https://example.com" required><input name="group" placeholder="分组（可选）"><button>＋ 添加监控</button></form><form method="post" action="/check"><button>立即检测</button></form>`
 :`<div style="margin-top:14px"><a href="/login"><button>🔐 登录管理</button></a></div>`}
-<div class="grid">${cards||'<p style="color:#9fc7e8">暂无监控，登录后添加。</p>'}</div>
+${view==='groups'&&admin?`<form method="post" action="/addgroup" style="margin-top:14px"><input name="group" placeholder="新分组名称，如 alwaysdata" required><button>＋ 创建分组</button></form><p style="color:#9fc7e8">创建后，添加监控时分组填这个名字即可归到该组。</p>`:''}
+<div class="grid">${cards}${view==='groups'?groups.filter(g=>!list.some(m=>(m.group||'默认分组')===g)).map(g=>`<h2 style="grid-column:1/-1">🗂️ ${esc(g)}</h2><p style="color:#9fc7e8">暂无监控</p>`).join(''):''}${!cards?'<p style="color:#9fc7e8">暂无监控，登录后添加。</p>':''}</div>
 </main></div></body></html>`;
 }
 export default{
@@ -140,10 +141,11 @@ export default{
       const f=await req.formData(); let list=await load(env);
       if(u.pathname==='/add'){let url=String(f.get('url')); if(!/^https?:\/\//.test(url))url='https://'+url;
         list.push({name:String(f.get('name')),url,group:String(f.get('group')||'默认分组')}); await save(env,list);}
+      if(u.pathname==='/addgroup'){const g=String(f.get('group')||'').trim();if(g){let gs=[];try{gs=JSON.parse(await env.MONITORS.get('groups')||'[]')}catch(e){}if(!gs.includes(g))gs.push(g);await env.MONITORS.put('groups',JSON.stringify(gs));}}
       if(u.pathname==='/delete'){list=list.filter(m=>m.url!==String(f.get('url'))); await save(env,list);}
       if(u.pathname==='/check'){await runChecks(env);}
       return Response.redirect(u.origin+'/',302);
     }
-    return new Response(page(await load(env),authed(req,env),req.cf||{},u.searchParams.get('view')||''),{headers:{'Content-Type':'text/html;charset=utf-8'}});
+    return new Response(page(await load(env),authed(req,env),req.cf||{},u.searchParams.get('view')||'',JSON.parse(await env.MONITORS.get('groups').catch(()=>null)||'[]')),{headers:{'Content-Type':'text/html;charset=utf-8'}});
   }
 };
