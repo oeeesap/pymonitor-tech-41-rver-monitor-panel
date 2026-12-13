@@ -99,8 +99,8 @@ document.getElementById('q').addEventListener('input',e=>{const v=e.target.value
 <section class="rate"><div class="ring"><div><div><b>${rate}%</b><br><span>在线率</span></div></div></div><div><h2 style="margin:0">整体在线率</h2><p style="color:#9fc7e8">${up} / ${list.length} 个服务在线</p></div></section>
 <section class="srv"><div style="display:flex;gap:14px;align-items:center"><div class="globe">🌐</div><div><small style="color:#34d399">● NODE ONLINE · 当前服务器</small><h2 style="margin:4px 0">Cloudflare Workers</h2><div style="color:#9fc7e8">${esc(cf.country||'边缘节点')} ${esc(cf.city||'')} ${esc(cf.colo||'')}</div></div></div></section>
 <section class="proxy"><div style="display:flex;gap:14px;align-items:center"><div class="globe">🌐</div><div><h2 style="margin:0">在线网络代理</h2><div style="color:#9fc7e8">通过 Cloudflare 边缘节点访问网页 · 登录后可用</div></div></div>
-<form id="pf"><input id="pu" placeholder="输入网址，如 example.com"><button>浏览 →</button></form>
-<script>document.getElementById('pf').onsubmit=e=>{e.preventDefault();let v=document.getElementById('pu').value.trim();if(!v)return;if(!/^https?:\\/\\//.test(v))v='https://'+v;const u=new URL(v);window.open('/p/'+u.protocol.slice(0,-1)+'/'+u.host+u.pathname+u.search,'_blank')};</script>
+<form id="pf" method="get" action="/webproxy"><input id="pu" name="url" placeholder="输入网址，如 example.com"><button>浏览 →</button></form>
+<script>document.getElementById('pf').onsubmit=e=>{e.preventDefault();let v=document.getElementById('pu').value.trim();if(!v)return;if(!/^https?:\\/\\//.test(v))v='https://'+v;const u=new URL(v);location.href='/p/'+u.protocol.slice(0,-1)+'/'+u.host+u.pathname+u.search};</script>
 </section>
 ${admin?`<form method="post" action="/add"><input name="name" placeholder="名称" required><input name="url" placeholder="https://example.com" required><input name="group" placeholder="分组（可选）"><button>＋ 添加监控</button></form><form method="post" action="/check"><button>立即检测</button></form>`
 :`<form method="post" action="/login"><input type="password" name="password" placeholder="管理员密码"><button>登录管理</button></form>`}
