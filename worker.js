@@ -60,7 +60,7 @@ function page(list,admin,cf={},view='',groups=[],events=[]){
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .stat{border-radius:18px;padding:18px;display:flex;gap:14px;align-items:center;border:1px solid rgba(125,211,252,.35)}
 .s-total{background:linear-gradient(135deg,#123a7a,#0b2450)}.s-online{background:linear-gradient(135deg,#065f46,#052e22)}.s-offline{background:linear-gradient(135deg,#7f1d3a,#3b0a1c)}.s-lat{background:linear-gradient(135deg,#5b21b6,#2e1065)}
-.sico{width:56px;height:56px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:24px;background:radial-gradient(circle at 35% 30%,#7dd3fc,#2563eb);box-shadow:0 0 20px rgba(56,189,248,.7)}
+.sico{width:64px;height:64px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:32px;background:radial-gradient(circle at 35% 30%,#7dd3fc,#2563eb);box-shadow:0 0 20px rgba(56,189,248,.7)}
 .sico{animation:bob 2.2s ease-in-out infinite,glow 2.8s ease-in-out infinite}@keyframes glow{0%,100%{filter:drop-shadow(0 0 4px #38bdf8)}50%{filter:drop-shadow(0 0 14px #f0abfc)}}.stat small{color:#bcd9f5}.stat b{font-size:32px;display:block;line-height:1.1}
 .rate{margin-top:14px;border-radius:18px;padding:18px;background:rgba(14,42,80,.85);border:1px solid rgba(56,189,248,.4);display:flex;gap:18px;align-items:center}
 .ring{width:96px;height:96px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#38bdf8 ${rate}%,rgba(255,255,255,.12) 0);box-shadow:0 0 24px rgba(56,189,248,.5)}
@@ -75,7 +75,7 @@ button{padding:12px 16px;border-radius:12px;border:0;background:#2563eb;color:#f
 .sym i{position:absolute;right:1px;bottom:3px;width:11px;height:11px;border-radius:50%;background:#22e584;border:2px solid #081a36}.down .sym i{background:#ff4d6d}
 .mtitle{flex:1;min-width:0}.mtitle h3{margin:0}.mtitle a{color:#7dd3fc;font-size:12px;word-break:break-all}.pill{display:inline-block;margin-top:5px;padding:3px 9px;border-radius:999px;background:rgba(34,229,132,.15);color:#34d399;font-size:12px}.down .pill{background:rgba(255,77,109,.15);color:#fb7185}
 .lat{font-size:20px;font-weight:800;color:#7dd3fc}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.metrics span{display:block;color:#9fc7e8;font-size:12px}.metrics b{font-size:13px}.hist{display:flex;gap:2px;margin-top:12px}.hist i{flex:1;height:18px;border-radius:3px;background:#22e584}.hist i.down{background:#ff4d6d}.hist i.empty{background:rgba(255,255,255,.12)}
-@media(max-width:700px){.side{width:84px;padding:14px 6px}.brand span,.label{display:none}.nav a{flex-direction:column;gap:4px;padding:10px 2px;font-size:11px;text-align:center}.main{padding:14px}.stats{grid-template-columns:1fr 1fr}.stat b{font-size:24px}.sico{width:44px;height:44px}}
+@media(max-width:700px){.side{width:84px;padding:14px 6px}.brand span,.label{display:none}.nav a{flex-direction:column;gap:4px;padding:10px 2px;font-size:11px;text-align:center}.main{padding:14px}.stats{grid-template-columns:1fr 1fr}.stat b{font-size:24px}.sico{width:52px;height:52px;font-size:26px}}
 ${view==='public'?'#setpanel,#setbtn,form,.proxy,#q,#clock{display:none!important}':''}</style></head><body><div class="layout">
 <aside class="side"><div class="brand"><div class="shield">🛡️</div><span>PyMonitor</span></div><div class="label">MONITORING</div>
 <nav class="nav">
@@ -104,10 +104,10 @@ setInterval(()=>{const c=document.getElementById('clock');if(c)c.textContent=new
 document.getElementById('q').addEventListener('input',e=>{const v=e.target.value.toLowerCase();document.querySelectorAll('.mcard').forEach(c=>c.style.display=c.textContent.toLowerCase().includes(v)?'':'none')});
 </script>
 <div class="stats">
-<div class="stat s-total"><div class="sico">🛰️</div><div><small>监控项目</small><b>${list.length}</b><small>已配置项目</small></div></div>
-<div class="stat s-online"><div class="sico">💚</div><div><small>在线服务</small><b>${up}</b><small>最近一次检测正常</small></div></div>
-<div class="stat s-offline"><div class="sico">🚨</div><div><small>离线服务</small><b>${down}</b><small>需要关注</small></div></div>
-<div class="stat s-lat"><div class="sico">🚀</div><div><small>平均响应</small><b>${avg} ms</b><small>在线项目平均值</small></div></div>
+<div class="stat s-total"><div class="sico">🌍</div><div><small>监控项目</small><b>${list.length}</b><small>已配置项目</small></div></div>
+<div class="stat s-online"><div class="sico">🟢</div><div><small>在线服务</small><b>${up}</b><small>最近一次检测正常</small></div></div>
+<div class="stat s-offline"><div class="sico">🔴</div><div><small>离线服务</small><b>${down}</b><small>需要关注</small></div></div>
+<div class="stat s-lat"><div class="sico">⏱️</div><div><small>平均响应</small><b>${avg} ms</b><small>在线项目平均值</small></div></div>
 </div>
 <section class="rate"><div class="ring"><div><div><b>${rate}%</b><br><span>在线率</span></div></div></div><div><h2 style="margin:0">整体在线率</h2><p style="color:#9fc7e8">${up} / ${list.length} 个服务在线</p></div></section>
 <section class="srv"><div style="display:flex;gap:14px;align-items:center"><div class="globe">☁️</div><div><small style="color:#34d399">● NODE ONLINE · 当前服务器</small><h2 style="margin:4px 0">Cloudflare</h2><div style="color:#9fc7e8">${esc(cf.country||'边缘节点')} ${esc(cf.city||'')} ${esc(cf.colo||'')}</div></div></div></section>
