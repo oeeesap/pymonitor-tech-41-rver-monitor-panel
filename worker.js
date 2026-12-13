@@ -10,7 +10,7 @@ function codeExpected(code,rule){for(const part of String(rule).split(/[,，;；
 async function checkOne(m){
   const t=Date.now(); let up=false,code=0,msg='';
   try{const r=await fetch(m.url,{redirect:'manual',signal:AbortSignal.timeout(12000),headers:{'User-Agent':'PyMonitor-Workers/1.0'}});
-    code=r.status; up=codeExpected(code,m.codes||'200-399'); msg='HTTP '+code; await r.body?.cancel();
+    code=r.status; up=codeExpected(code,m.codes||'200-399'); msg=up?'HTTP 200':'HTTP '+code; await r.body?.cancel();
   }catch(e){msg=String(e.message||e).slice(0,120)}
   const history=[...(m.history||[]),up?'up':'down'].slice(-36);return {...m,up,code,msg,latency:Date.now()-t,checked:Date.now(),history};
 }
