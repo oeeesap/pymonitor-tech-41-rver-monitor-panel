@@ -15,12 +15,12 @@
     <a class="brand" href="{{ url_for('dashboard') }}"><svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PyMonitor" focusable="false"><defs><linearGradient id="pymonitor-shield" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#42e695"/><stop offset="1" stop-color="#16a66a"/></linearGradient></defs><path d="M32 4 55 13v17c0 15-9 25-23 31C18 55 9 45 9 30V13L32 4Z" fill="url(#pymonitor-shield)"/><path d="M15 33h10l5-10 7 19 6-11h7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>PyMonitor</span></a>
     <div class="side-label">MONITORING</div>
     <nav>
-      <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint=='dashboard' else '' }}">◫ <span>总览仪表盘</span></a>
-      <a href="{{ url_for('public_status') }}" target="_blank" rel="noopener">◎ <span>公开状态页</span></a>
-      <a href="{{ url_for('dashboard') }}">▤ <span>监控项目</span></a>
-      <a href="{{ url_for('groups_manage') }}" class="{{ 'active' if request.endpoint in ['groups_manage','group_edit','group_delete','group_move'] else '' }}">▦ <span>监控分组</span></a>
-      <a href="{{ url_for('events') }}" class="{{ 'active' if request.endpoint=='events' else '' }}">◷ <span>故障事件</span></a>
-      <a href="https://jd.xccde.nyc.mn" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> <span>反馈问题</span></a>
+      <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint=='dashboard' else '' }}"><i class="nav-ico c-blue">🧭</i><span>总览仪表盘</span></a>
+      <a href="{{ url_for('public_status') }}" target="_blank" rel="noopener"><i class="nav-ico c-green">🌐</i><span>公开状态页</span></a>
+      <a href="{{ url_for('dashboard') }}"><i class="nav-ico c-cyan">📡</i><span>监控项目</span></a>
+      <a href="{{ url_for('groups_manage') }}" class="{{ 'active' if request.endpoint in ['groups_manage','group_edit','group_delete','group_move'] else '' }}"><i class="nav-ico c-purple">🗂️</i><span>监控分组</span></a>
+      <a href="{{ url_for('events') }}" class="{{ 'active' if request.endpoint=='events' else '' }}"><i class="nav-ico c-red">⚠️</i><span>故障事件</span></a>
+      <a href="https://jd.xccde.nyc.mn" target="_blank" rel="noopener"><i class="nav-ico c-amber">💬</i><span>反馈问题</span></a>
     </nav>
     <div class="side-bottom">
       <small>PYMONITOR TECH · 4.1</small>
