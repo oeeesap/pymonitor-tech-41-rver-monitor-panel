@@ -38,7 +38,7 @@ function authed(req,env){
   const c=req.headers.get('Cookie')||'';
   return env.ADMIN_PASSWORD&&c.includes('pm_auth='+env.ADMIN_PASSWORD);
 }
-function page(list,admin,cf={},view='',groups=[]){
+function page(list,admin,cf={},view='',groups=[],events=[]){
   if(view==='offline')list=list.filter(m=>!m.up); const up=list.filter(m=>m.up).length, down=list.length-up;
   const avg=list.length?Math.round(list.reduce((a,m)=>a+(m.latency||0),0)/list.length):0;
   const rate=list.length?Math.round(up*100/list.length):0;
@@ -118,7 +118,7 @@ document.getElementById('q').addEventListener('input',e=>{const v=e.target.value
 ${admin?`<form method="post" action="/add"><input name="name" placeholder="名称" required><input name="url" placeholder="https://example.com" required><select name="group" style="padding:12px;border-radius:12px;background:rgba(2,12,28,.85);color:#eaf6ff;border:1px solid rgba(125,211,252,.5)"><option value="默认分组">默认分组</option>${[...new Set([...groups,...list.map(m=>m.group||'默认分组')])].filter(g=>g!=='默认分组').map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select><input name="codes" placeholder="有效状态码 200-399" value="200-399" style="max-width:170px"><button>＋ 添加监控</button></form><form method="post" action="/check"><button>立即检测</button></form>`
 :``}
 ${view==='groups'&&admin?`<form method="post" action="/addgroup" style="margin-top:14px"><input name="group" placeholder="新分组名称，如 alwaysdata" required><button>＋ 创建分组</button></form><p style="color:#9fc7e8">创建后，添加监控时分组填这个名字即可归到该组。</p>`:''}
-<div class="grid">${cards}${view==='groups'?groups.filter(g=>!list.some(m=>(m.group||'默认分组')===g)).map(g=>`<h2 style="grid-column:1/-1">🗂️ ${esc(g)}</h2><p style="color:#9fc7e8">暂无监控</p>`).join(''):''}${!cards?'<p style="color:#9fc7e8">暂无监控，登录后添加。</p>':''}</div>
+<div class="grid">${cards}${view==='offline'?`<div class="srv"><b>⚠️ 故障事件详情</b>${events.length?events.map(e=>`<div style="margin:8px 0;border-bottom:1px solid rgba(125,211,252,.15);padding:6px 0">${e.kind==='故障'?'🔴':'✅'} <b>${esc(e.name||'')}</b> ${esc(e.kind)}<br><span style="color:#9fc7e8;font-size:12px">${esc(e.url||'')} · ${new Date(e.ts).toLocaleString('zh-CN')}</span></div>`).join(''):'<div style="color:#9fc7e8;margin-top:8px">暂无故障事件记录</div>'}</div>`:''}${view==='groups'?groups.filter(g=>!list.some(m=>(m.group||'默认分组')===g)).map(g=>`<h2 style="grid-column:1/-1">🗂️ ${esc(g)}</h2><p style="color:#9fc7e8">暂无监控</p>`).join(''):''}${!cards?'<p style="color:#9fc7e8">暂无监控，登录后添加。</p>':''}</div>
 </main></div></body></html>`;
 }
 export default{
@@ -159,6 +159,7 @@ export default{
       return Response.redirect(u.origin+(u.pathname==='/addgroup'?'/?view=groups':'/'),302);
     }
     if(u.pathname==='/'&&!u.searchParams.get('view')&&!authed(req,env))return Response.redirect(new URL('/login',req.url),302);
-    return new Response(page(await load(env),authed(req,env),req.cf||{},u.searchParams.get('view')||'',JSON.parse(await env.MONITORS.get('groups').catch(()=>null)||'[]')),{headers:{'Content-Type':'text/html;charset=utf-8'}});
+    let ev=[];try{if(env.DB){await dbInit(env);const r=await env.DB.prepare("SELECT name,url,kind,ts FROM events ORDER BY id DESC LIMIT 50").all();ev=r.results||[];}}catch(e){}
+    return new Response(page(await load(env),authed(req,env),req.cf||{},u.searchParams.get('view')||'',JSON.parse(await env.MONITORS.get('groups').catch(()=>null)||'[]'),ev),{headers:{'Content-Type':'text/html;charset=utf-8'}});
   }
 };
