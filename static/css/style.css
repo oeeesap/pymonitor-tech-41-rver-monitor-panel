@@ -261,3 +261,7 @@ html.view-desktop .monitor-card,html.view-desktop .panel,html.view-desktop .rate
 .proxy-form{display:flex;gap:10px;margin-top:14px}.proxy-form input{flex:1;min-width:0;padding:12px 14px;border-radius:12px;border:1px solid rgba(125,211,252,.5);background:rgba(2,12,28,.75);color:#eaf6ff;font-size:15px}
 .proxy-quick{margin-top:10px;color:#9fc7e8;font-size:13px;display:flex;gap:14px;flex-wrap:wrap}.proxy-quick a{color:#7dd3fc;text-decoration:none}
 @media(max-width:640px){.proxy-form{flex-direction:column}}
+/* animated globe */
+.proxy-icon{animation:proxySpin 6s linear infinite,proxyPulse 2.4s ease-in-out infinite;transform-origin:center}
+@keyframes proxySpin{from{rotate:0deg}to{rotate:360deg}}
+@keyframes proxyPulse{0%,100%{box-shadow:0 0 12px rgba(56,189,248,.55)}50%{box-shadow:0 0 26px rgba(56,189,248,.95)}}
