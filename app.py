@@ -951,11 +951,9 @@ def _proxy_strip_ads(html):
     def drop(m):
         return '' if _is_ad_url(m.group(2)) else m.group(0)
     html=re.sub(r'<(script|iframe|img|link|source)[^>]+(?:src|href)=["\']([^"\']+)["\'][^>]*>(?:</\1>)?', drop, html, flags=re.I)
-    html=re.sub(r'<link[^>]+rel=["\'](?:preload|prefetch|preconnect|dns-prefetch)["\'][^>]*>', '', html, flags=re.I)
     # lazy images, no autoplay preload
     html=re.sub(r'<img(?![^>]*loading=)', '<img loading="lazy" decoding="async"', html, flags=re.I)
     html=re.sub(r'<video(?![^>]*preload=)', '<video preload="none"', html, flags=re.I)
-    html=html.replace(' autoplay','')
     return html
 
 
