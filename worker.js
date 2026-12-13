@@ -6,10 +6,11 @@ async function load(env){try{return JSON.parse(await env.MONITORS.get('monitors'
 async function save(env,m){await env.MONITORS.put('monitors',JSON.stringify(m))}
 async function dbInit(env){if(!env.DB)return;await env.DB.batch([env.DB.prepare("CREATE TABLE IF NOT EXISTS checks(id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT,up INTEGER,latency INTEGER,msg TEXT,ts INTEGER)"),env.DB.prepare("CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT,name TEXT,kind TEXT,ts INTEGER)")]);}
 async function dbLog(env,list,prev){if(!env.DB)return;try{await dbInit(env);const stmts=[];for(const m of list){stmts.push(env.DB.prepare("INSERT INTO checks(url,up,latency,msg,ts) VALUES(?,?,?,?,?)").bind(m.url,m.up?1:0,m.latency||0,m.msg||'',Date.now()));const o=(prev||[]).find(x=>x.url===m.url);if(o&&o.up!==m.up)stmts.push(env.DB.prepare("INSERT INTO events(url,name,kind,ts) VALUES(?,?,?,?)").bind(m.url,m.name,m.up?'恢复':'故障',Date.now()));}if(stmts.length)await env.DB.batch(stmts);}catch(e){}}
+function codeExpected(code,rule){for(const part of String(rule).split(/[,，;；\s]+/).filter(Boolean)){const p=part.toLowerCase();if(/^\dxx$/.test(p)&&Math.floor(code/100)===+p[0])return true;const m=p.match(/^(\d+)-(\d+)$/);if(m&&code>=+m[1]&&code<=+m[2])return true;if(/^\d+$/.test(p)&&code===+p)return true;}return false;}
 async function checkOne(m){
   const t=Date.now(); let up=false,code=0,msg='';
   try{const r=await fetch(m.url,{redirect:'manual',signal:AbortSignal.timeout(12000),headers:{'User-Agent':'PyMonitor-Workers/1.0'}});
-    code=r.status; up=code>=200&&code<400; msg='HTTP '+code; await r.body?.cancel();
+    code=r.status; up=codeExpected(code,m.codes||'200-399'); msg='HTTP '+code; await r.body?.cancel();
   }catch(e){msg=String(e.message||e).slice(0,120)}
   const history=[...(m.history||[]),up?'up':'down'].slice(-36);return {...m,up,code,msg,latency:Date.now()-t,checked:Date.now(),history};
 }
@@ -110,7 +111,7 @@ document.getElementById('q').addEventListener('input',e=>{const v=e.target.value
 <form id="pf" method="get" action="/webproxy"><input id="pu" name="url" placeholder="输入网址，如 example.com"><button>浏览 →</button></form>
 
 </section>
-${admin?`<form method="post" action="/add"><input name="name" placeholder="名称" required><input name="url" placeholder="https://example.com" required><select name="group" style="padding:12px;border-radius:12px;background:rgba(2,12,28,.85);color:#eaf6ff;border:1px solid rgba(125,211,252,.5)"><option value="默认分组">默认分组</option>${[...new Set([...groups,...list.map(m=>m.group||'默认分组')])].filter(g=>g!=='默认分组').map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select><button>＋ 添加监控</button></form><form method="post" action="/check"><button>立即检测</button></form>`
+${admin?`<form method="post" action="/add"><input name="name" placeholder="名称" required><input name="url" placeholder="https://example.com" required><select name="group" style="padding:12px;border-radius:12px;background:rgba(2,12,28,.85);color:#eaf6ff;border:1px solid rgba(125,211,252,.5)"><option value="默认分组">默认分组</option>${[...new Set([...groups,...list.map(m=>m.group||'默认分组')])].filter(g=>g!=='默认分组').map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select><input name="codes" placeholder="有效状态码 200-399" value="200-399" style="max-width:170px"><button>＋ 添加监控</button></form><form method="post" action="/check"><button>立即检测</button></form>`
 :``}
 ${view==='groups'&&admin?`<form method="post" action="/addgroup" style="margin-top:14px"><input name="group" placeholder="新分组名称，如 alwaysdata" required><button>＋ 创建分组</button></form><p style="color:#9fc7e8">创建后，添加监控时分组填这个名字即可归到该组。</p>`:''}
 <div class="grid">${cards}${view==='groups'?groups.filter(g=>!list.some(m=>(m.group||'默认分组')===g)).map(g=>`<h2 style="grid-column:1/-1">🗂️ ${esc(g)}</h2><p style="color:#9fc7e8">暂无监控</p>`).join(''):''}${!cards?'<p style="color:#9fc7e8">暂无监控，登录后添加。</p>':''}</div>
@@ -141,8 +142,8 @@ export default{
       if(!authed(req,env))return new Response('请先登录',{status:401});
       const f=await req.formData(); let list=await load(env);
       if(u.pathname==='/add'){let url=String(f.get('url')); if(!/^https?:\/\//.test(url))url='https://'+url;
-        list.push({name:String(f.get('name')),url,group:String(f.get('group')||'默认分组')}); await save(env,list);}
-      if(u.pathname==='/tg'){await env.MONITORS.put('tg',JSON.stringify({token:String(f.get('token')||''),chat:String(f.get('chat')||'')}));}
+        list.push({name:String(f.get('name')),url,group:String(f.get('group')||'默认分组'),codes:String(f.get('codes')||'200-399')}); await save(env,list);}
+      if(u.pathname==='/tg'){await env.MONITORS.put('tg',JSON.stringify({token:String(f.get('token')||'').trim(),chat:String(f.get('chat')||'').trim()}));}
       if(u.pathname==='/tgtest'){let tk=env.TG_TOKEN,ch=env.TG_CHAT;try{const c=JSON.parse(await env.MONITORS.get('tg')||'{}');tk=tk||c.token;ch=ch||c.chat;}catch(e){}if(tk&&ch)await fetch(`https://api.telegram.org/bot${tk}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:ch,text:'✅ PyMonitor Workers 电报推送测试成功'})}).catch(()=>{});}
       if(u.pathname==='/addgroup'){const g=String(f.get('group')||'').trim();if(g){let gs=[];try{gs=JSON.parse(await env.MONITORS.get('groups')||'[]')}catch(e){}if(!gs.includes(g))gs.push(g);await env.MONITORS.put('groups',JSON.stringify(gs));}}
       if(u.pathname==='/delete'){list=list.filter(m=>m.url!==String(f.get('url'))); await save(env,list);}
