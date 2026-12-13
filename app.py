@@ -839,7 +839,7 @@ def bridge_poll():
                 fid = m["photo"][-1]["file_id"]
                 fr = requests.get(f"https://api.telegram.org/bot{token}/getFile", params={"file_id": fid}, timeout=15).json()
                 fp = (fr.get("result") or {}).get("file_path")
-                if fp: item["photo_url"] = f"https://api.telegram.org/file/bot{token}/{fp}"
+                if fp: item["photo_path"] = fp
             msgs.append(item)
     with db() as con:
         con.execute("INSERT OR REPLACE INTO app_settings(key,value) VALUES('bridge_offset',?)", (str(offset),))
@@ -854,6 +854,16 @@ def bridge_send():
     if not token or not chat_id or not text: return jsonify(error="missing"), 400
     r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", json={"chat_id": chat_id, "text": text}, timeout=15)
     return jsonify(ok=r.ok, status=r.status_code)
+
+
+@app.route("/bridge/photo")
+def bridge_photo():
+    if not _bridge_ok(): return jsonify(error="unauthorized"), 401
+    token, chat_id, *_ = telegram_config()
+    fp = request.args.get("path", "")
+    if not token or not fp.startswith("photos/"): return jsonify(error="bad"), 400
+    r = requests.get(f"https://api.telegram.org/file/bot{token}/{fp}", timeout=20)
+    return r.content, r.status_code, {"Content-Type": r.headers.get("Content-Type", "image/jpeg")}
 
 @app.route("/api/server-ip")
 @login_required
