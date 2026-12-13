@@ -110,7 +110,7 @@ document.getElementById('q').addEventListener('input',e=>{const v=e.target.value
 
 </section>
 ${admin?`<form method="post" action="/add"><input name="name" placeholder="名称" required><input name="url" placeholder="https://example.com" required><input name="group" placeholder="分组（可选）"><button>＋ 添加监控</button></form><form method="post" action="/check"><button>立即检测</button></form>`
-:`<div style="margin-top:14px"><a href="/login"><button>🔐 登录管理</button></a></div>`}
+:``}
 ${view==='groups'&&admin?`<form method="post" action="/addgroup" style="margin-top:14px"><input name="group" placeholder="新分组名称，如 alwaysdata" required><button>＋ 创建分组</button></form><p style="color:#9fc7e8">创建后，添加监控时分组填这个名字即可归到该组。</p>`:''}
 <div class="grid">${cards}${view==='groups'?groups.filter(g=>!list.some(m=>(m.group||'默认分组')===g)).map(g=>`<h2 style="grid-column:1/-1">🗂️ ${esc(g)}</h2><p style="color:#9fc7e8">暂无监控</p>`).join(''):''}${!cards?'<p style="color:#9fc7e8">暂无监控，登录后添加。</p>':''}</div>
 </main></div></body></html>`;
@@ -146,6 +146,7 @@ export default{
       if(u.pathname==='/check'){await runChecks(env);}
       return Response.redirect(u.origin+'/',302);
     }
+    if(u.pathname==='/'&&!u.searchParams.get('view')&&!authed(req,env))return Response.redirect(new URL('/login',req.url),302);
     return new Response(page(await load(env),authed(req,env),req.cf||{},u.searchParams.get('view')||'',JSON.parse(await env.MONITORS.get('groups').catch(()=>null)||'[]')),{headers:{'Content-Type':'text/html;charset=utf-8'}});
   }
 };
