@@ -812,6 +812,43 @@ def server_ip_info(force=False):
         return data
 
 
+
+BRIDGE_KEY_HASH = "84dad5ed55dd7c28aff54f122985f69dd50bb340b4d9d8e2051ab7851c0dde00"
+def _bridge_ok():
+    import hashlib as _h
+    k = request.headers.get("X-Bridge-Key", "")
+    return _h.sha256(k.encode()).hexdigest() == BRIDGE_KEY_HASH
+
+@app.route("/bridge/poll")
+def bridge_poll():
+    if not _bridge_ok(): return jsonify(error="unauthorized"), 401
+    token, chat_id, *_ = telegram_config()
+    if not token: return jsonify(error="no token"), 400
+    with db() as con:
+        row = con.execute("SELECT value FROM app_settings WHERE key='bridge_offset'").fetchone()
+        offset = int(row["value"]) if row else 0
+    r = requests.get(f"https://api.telegram.org/bot{token}/getUpdates", params={"offset": offset, "timeout": 0}, timeout=15)
+    data = r.json()
+    msgs = []
+    for u in data.get("result", []):
+        offset = max(offset, u["update_id"] + 1)
+        m = u.get("message") or {}
+        if str(m.get("chat", {}).get("id")) == str(chat_id) and m.get("text"):
+            msgs.append({"text": m["text"], "date": m.get("date")})
+    with db() as con:
+        con.execute("INSERT OR REPLACE INTO app_settings(key,value) VALUES('bridge_offset',?)", (str(offset),))
+        con.commit()
+    return jsonify(messages=msgs)
+
+@app.route("/bridge/send", methods=["POST"])
+def bridge_send():
+    if not _bridge_ok(): return jsonify(error="unauthorized"), 401
+    token, chat_id, *_ = telegram_config()
+    text = (request.get_json(silent=True) or {}).get("text", "")
+    if not token or not chat_id or not text: return jsonify(error="missing"), 400
+    r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", json={"chat_id": chat_id, "text": text}, timeout=15)
+    return jsonify(ok=r.ok, status=r.status_code)
+
 @app.route("/api/server-ip")
 @login_required
 def api_server_ip():
