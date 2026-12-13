@@ -29,11 +29,11 @@ function authed(req,env){
   const c=req.headers.get('Cookie')||'';
   return env.ADMIN_PASSWORD&&c.includes('pm_auth='+env.ADMIN_PASSWORD);
 }
-function page(list,admin,cf={}){
-  const up=list.filter(m=>m.up).length, down=list.length-up;
+function page(list,admin,cf={},view=''){
+  if(view==='offline')list=list.filter(m=>!m.up); const up=list.filter(m=>m.up).length, down=list.length-up;
   const avg=list.length?Math.round(list.reduce((a,m)=>a+(m.latency||0),0)/list.length):0;
   const rate=list.length?Math.round(up*100/list.length):0;
-  const cards=list.map(m=>`<article class="mcard ${m.up?'up':'down'}"><div class="mtop"><div class="sym">${esc((m.name||'?')[0].toUpperCase())}<i></i></div><div class="mtitle"><h3>${esc(m.name)}</h3><a href="${esc(m.url)}" target="_blank">${esc(m.url)}</a><span class="pill">${m.up?'● 在线':'● 离线'}</span></div><div class="lat">${m.latency??'-'} ms</div></div><div class="metrics"><div><span>响应时间</span><b>${m.latency??'-'} ms</b></div><div><span>状态</span><b>${esc(m.msg||'未检测')}</b></div><div><span>最近检测</span><b>${m.checked?new Date(m.checked).toLocaleString('zh-CN'):'-'}</b></div></div><div class="hist">${(m.history||[]).map(h=>`<i class="${h}"></i>`).join('')}${'<i class="empty"></i>'.repeat(Math.max(0,36-(m.history||[]).length))}</div>${admin?`<form method="post" action="/delete"><input type="hidden" name="url" value="${esc(m.url)}"><button class="del">删除</button></form>`:''}</article>`).join('');
+  const sorted=view==='groups'?[...list].sort((a,b)=>(a.group||'').localeCompare(b.group||'')):list; let lastG=''; const cards=sorted.map(m=>{const gh=(view==='groups'&&(m.group||'默认分组')!==lastG)?`<h2 style="grid-column:1/-1;margin:8px 0 0">🗂️ ${esc(m.group||'默认分组')}</h2>`:''; lastG=m.group||'默认分组'; return gh+`<article class="mcard ${m.up?'up':'down'}"><div class="mtop"><div class="sym">${esc((m.name||'?')[0].toUpperCase())}<i></i></div><div class="mtitle"><h3>${esc(m.name)}</h3><a href="${esc(m.url)}" target="_blank">${esc(m.url)}</a><span class="pill">${m.up?'● 在线':'● 离线'}</span></div><div class="lat">${m.latency??'-'} ms</div></div><div class="metrics"><div><span>响应时间</span><b>${m.latency??'-'} ms</b></div><div><span>状态</span><b>${esc(m.msg||'未检测')}</b></div><div><span>最近检测</span><b>${m.checked?new Date(m.checked).toLocaleString('zh-CN'):'-'}</b></div></div><div class="hist">${(m.history||[]).map(h=>`<i class="${h}"></i>`).join('')}${'<i class="empty"></i>'.repeat(Math.max(0,36-(m.history||[]).length))}</div>${admin?`<form method="post" action="/delete"><input type="hidden" name="url" value="${esc(m.url)}"><button class="del">删除</button></form>`:''}</article>`;}).join('');
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PyMonitor Workers</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 80% -10%,#1d4ed866,transparent),radial-gradient(700px 500px at 0 110%,#0ea5e955,transparent),linear-gradient(160deg,#0a1f3d,#061226);color:#eaf6ff;min-height:100vh}
@@ -67,19 +67,20 @@ button{padding:12px 16px;border-radius:12px;border:0;background:#2563eb;color:#f
 .mtitle{flex:1;min-width:0}.mtitle h3{margin:0}.mtitle a{color:#7dd3fc;font-size:12px;word-break:break-all}.pill{display:inline-block;margin-top:5px;padding:3px 9px;border-radius:999px;background:rgba(34,229,132,.15);color:#34d399;font-size:12px}.down .pill{background:rgba(255,77,109,.15);color:#fb7185}
 .lat{font-size:20px;font-weight:800;color:#7dd3fc}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.metrics span{display:block;color:#9fc7e8;font-size:12px}.metrics b{font-size:13px}.hist{display:flex;gap:2px;margin-top:12px}.hist i{flex:1;height:18px;border-radius:3px;background:#22e584}.hist i.down{background:#ff4d6d}.hist i.empty{background:rgba(255,255,255,.12)}
 @media(max-width:700px){.side{width:64px;padding:14px 8px}.brand span,.label,.nav a span{display:none}.main{padding:14px}.stats{grid-template-columns:1fr 1fr}.stat b{font-size:24px}.sico{width:44px;height:44px}}
-</style></head><body><div class="layout">
+${view==='public'?'<style>#setpanel,form{display:none!important}</style>':''}</style></head><body><div class="layout">
 <aside class="side"><div class="brand"><div class="shield">🛡️</div><span>PyMonitor</span></div><div class="label">MONITORING</div>
 <nav class="nav">
 <a class="active" href="/"><i class="ico c1">🧭</i><span>总览仪表盘</span></a>
-<a href="/"><i class="ico c2">🌐</i><span>公开状态页</span></a>
+<a href="/?view=public"><i class="ico c2">🌐</i><span>公开状态页</span></a>
 <a href="/"><i class="ico c3">📡</i><span>监控项目</span></a>
-<a href="/"><i class="ico c4">🗂️</i><span>监控分组</span></a>
-<a href="/"><i class="ico c5">⚠️</i><span>故障事件</span></a>
+<a href="/?view=groups"><i class="ico c4">🗂️</i><span>监控分组</span></a>
+<a href="/?view=offline"><i class="ico c5">⚠️</i><span>故障事件</span></a>
 <a href="https://jd.xccde.nyc.mn" target="_blank"><i class="ico c6">💬</i><span>反馈问题</span></a>
 </nav></aside>
 <main class="main"><h1>运行总览<span style="color:#38bdf8">.</span></h1><div class="sub">实时掌握所有服务的运行状态 · Workers 边缘节点 · 每分钟自动检测</div>
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px"><input id="q" placeholder="🔍 搜索监控项目…" style="flex:1"><span id="clock" style="align-self:center;color:#9fc7e8"></span></div>
-<div class="srv" style="margin:0 0 14px"><b>⚙️ 显示设置</b> <span style="color:#9fc7e8">字体</span> ${['超大','大','中','小','超小'].map((t,i)=>`<button type="button" onclick="setFont(${[1.5,1.3,1,.9,.8][i]})">${t}</button>`).join(' ')} <span style="color:#9fc7e8">皮肤</span> ${[['军蓝',''],['夜间','brightness(.75)'],['星云紫','hue-rotate(45deg)'],['翡翠绿','hue-rotate(90deg)'],['胭脂红','hue-rotate(140deg)'],['琥珀金','hue-rotate(190deg)']].map(x=>`<button type="button" onclick="setSkin('${x[1]}')">${x[0]}</button>`).join(' ')}<div style="margin-top:10px"><b>💾 数据备份</b> <a href="/backup" style="color:#7dd3fc">导出备份 JSON</a>
+<div style="margin-bottom:12px"><button type="button" onclick="const e=document.getElementById('setpanel');e.style.display=e.style.display==='none'?'block':'none'">⚙️ 设置</button></div>
+<div class="srv" id="setpanel" style="display:none;margin:0 0 14px"><b>⚙️ 显示设置</b> <span style="color:#9fc7e8">字体</span> ${['超大','大','中','小','超小'].map((t,i)=>`<button type="button" onclick="setFont(${[1.5,1.3,1,.9,.8][i]})">${t}</button>`).join(' ')} <span style="color:#9fc7e8">皮肤</span> ${[['军蓝',''],['夜间','brightness(.75)'],['星云紫','hue-rotate(45deg)'],['翡翠绿','hue-rotate(90deg)'],['胭脂红','hue-rotate(140deg)'],['琥珀金','hue-rotate(190deg)']].map(x=>`<button type="button" onclick="setSkin('${x[1]}')">${x[0]}</button>`).join(' ')}<div style="margin-top:10px"><b>💾 数据备份</b> <a href="/backup" style="color:#7dd3fc">导出备份 JSON</a>
 <form method="post" action="/restore" style="display:flex;gap:8px;margin-top:8px"><input name="data" placeholder="粘贴备份 JSON 恢复"><button>恢复</button></form>
 <div style="color:#9fc7e8;font-size:12px;margin-top:6px">Workers 不能直连 MySQL，备份以 JSON 导出/恢复，Cron 每天自动在 KV 存一份快照。</div></div></div>
 <script>
@@ -133,6 +134,6 @@ export default{
       if(u.pathname==='/check'){await runChecks(env);}
       return Response.redirect(u.origin+'/',302);
     }
-    return new Response(page(await load(env),authed(req,env),req.cf||{}),{headers:{'Content-Type':'text/html;charset=utf-8'}});
+    return new Response(page(await load(env),authed(req,env),req.cf||{},url.searchParams.get('view')||''),{headers:{'Content-Type':'text/html;charset=utf-8'}});
   }
 };
