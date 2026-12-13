@@ -5,3 +5,4 @@ cryptography>=44,<47
 ijson>=3.3,<4
 PyMySQL>=1.1.1,<2
 mysql-connector-python>=9.0,<10
+httpx[http2]>=0.27,<1

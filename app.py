@@ -880,6 +880,24 @@ _proxy_session=requests.Session()
 _proxy_session.mount('https://', requests.adapters.HTTPAdapter(pool_connections=32, pool_maxsize=32, max_retries=0))
 _proxy_session.mount('http://', requests.adapters.HTTPAdapter(pool_connections=32, pool_maxsize=32, max_retries=0))
 _proxy_asset_cache={}
+try:
+    import httpx as _httpx
+    _proxy_h2=_httpx.Client(http2=True, follow_redirects=False, timeout=25,
+        limits=_httpx.Limits(max_connections=64, max_keepalive_connections=32))
+except Exception:
+    _proxy_h2=None
+class _H2Resp:
+    def __init__(self,r): self._r=r; self.status_code=r.status_code; self.headers=r.headers; self.encoding=r.encoding
+    def iter_content(self,n=65536): yield from self._r.iter_bytes(n)
+    def close(self): self._r.close()
+def _proxy_raw(method,url,data,headers):
+    if _proxy_h2 is not None:
+        try:
+            req=_proxy_h2.build_request(method,url,data=data,headers=headers)
+            return _H2Resp(_proxy_h2.send(req, stream=True))
+        except Exception:
+            pass  # fall back to requests below
+    return _proxy_session.request(method,url,data=data,headers=headers,timeout=25,allow_redirects=False,stream=True)
 def _proxy_target_ok(url):
     try:
         u=urlparse(url)
@@ -917,8 +935,7 @@ def _proxy_fetch(url, method, data, headers):
     for _ in range(6):
         if not _proxy_target_ok(url):
             raise ValueError('目标地址不允许（仅支持公网 http/https）')
-        r=_proxy_session.request(method, url, data=data, headers=headers,
-                           timeout=25, allow_redirects=False, stream=True)
+        r=_proxy_raw(method, url, data, headers)
         if r.status_code in (301,302,303,307,308) and r.headers.get('Location'):
             nxt=urljoin(url, r.headers['Location'])
             r.close()
@@ -1048,7 +1065,7 @@ def _do_proxy(url):
         raw=_proxy_read(r)
     except ValueError as e:
         return Response(str(e), status=400, mimetype='text/plain; charset=utf-8')
-    except requests.RequestException as e:
+    except Exception as e:
         return Response(f'代理请求失败：{e}', status=502, mimetype='text/plain; charset=utf-8')
     ctype=r.headers.get('Content-Type','application/octet-stream')
     text=raw.decode(r.encoding or 'utf-8', errors='replace')

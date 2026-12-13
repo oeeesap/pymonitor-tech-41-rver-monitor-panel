@@ -48,7 +48,7 @@ def test_private_and_metadata_targets_rejected(monkeypatch):
 def test_redirect_to_internal_blocked(monkeypatch):
     _fake_dns(monkeypatch, {"good.example": "93.184.216.34",
                            "evil.example": "127.0.0.1"})
-    monkeypatch.setattr(panel._proxy_session, "request",
+    monkeypatch.setattr(panel, "_proxy_raw",
                         lambda *a, **kw: FakeResp(302, {"Location": "http://evil.example/admin"}))
     client = panel.app.test_client()
     _login(client)
@@ -58,7 +58,7 @@ def test_redirect_to_internal_blocked(monkeypatch):
 
 def test_proxied_page_is_sandboxed(monkeypatch):
     _fake_dns(monkeypatch, {"good.example": "93.184.216.34"})
-    monkeypatch.setattr(panel._proxy_session, "request", lambda *a, **kw: FakeResp())
+    monkeypatch.setattr(panel, "_proxy_raw", lambda *a, **kw: FakeResp())
     client = panel.app.test_client()
     _login(client)
     r = client.get("/p/https/good.example/")
@@ -70,7 +70,7 @@ def test_proxied_page_is_sandboxed(monkeypatch):
 def test_oversized_body_aborted(monkeypatch):
     _fake_dns(monkeypatch, {"good.example": "93.184.216.34"})
     big = FakeResp(body=b"x" * (panel._PROXY_MAX_BYTES + 1))
-    monkeypatch.setattr(panel._proxy_session, "request", lambda *a, **kw: big)
+    monkeypatch.setattr(panel, "_proxy_raw", lambda *a, **kw: big)
     client = panel.app.test_client()
     _login(client)
     r = client.get("/p/https/good.example/big")
