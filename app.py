@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from urllib.parse import urlparse, urljoin, quote
 import ipaddress
+import gzip as _gzip
 
 import requests
 from flask import Flask, render_template, request, redirect, url_for, session, flash, abort, jsonify, Response, stream_with_context
@@ -938,6 +939,25 @@ def _proxy_read(r):
         chunks.append(chunk)
     return b''.join(chunks)
 
+
+_AD_HOSTS=('doubleclick.net','googlesyndication.com','googleadservices.com','google-analytics.com','googletagmanager.com','adservice.google.','connect.facebook.net','analytics.twitter.com','hotjar.com','clarity.ms','bat.bing.com','ads.yahoo.com','adnxs.com','criteo.com','taboola.com','outbrain.com','amazon-adsystem.com','scorecardresearch.com','quantserve.com','moatads.com','rubiconproject.com','pubmatic.com','openx.net','smartadserver.com','yieldmo.com','sharethrough.com','teads.tv','nativo.com','mgid.com','revcontent.com','zergnet.com','popads.net','propellerads.com','adsterra.com','exoclick.com','juicyads.com')
+def _is_ad_url(u):
+    try: h=(urlparse(u).hostname or '').lower()
+    except Exception: return False
+    return any(h==d or h.endswith('.'+d) or d in h for d in _AD_HOSTS)
+
+def _proxy_strip_ads(html):
+    # drop ad/tracker scripts, iframes, imgs, preloads
+    def drop(m):
+        return '' if _is_ad_url(m.group(2)) else m.group(0)
+    html=re.sub(r'<(script|iframe|img|link|source)[^>]+(?:src|href)=["\']([^"\']+)["\'][^>]*>(?:</\1>)?', drop, html, flags=re.I)
+    html=re.sub(r'<link[^>]+rel=["\'](?:preload|prefetch|preconnect|dns-prefetch)["\'][^>]*>', '', html, flags=re.I)
+    # lazy images, no autoplay preload
+    html=re.sub(r'<img(?![^>]*loading=)', '<img loading="lazy" decoding="async"', html, flags=re.I)
+    html=re.sub(r'<video(?![^>]*preload=)', '<video preload="none"', html, flags=re.I)
+    html=html.replace(' autoplay','')
+    return html
+
 def _proxy_rewrite(html, base):
     def repl(m):
         attr, q, val = m.group(1), m.group(2), m.group(3)
@@ -965,6 +985,8 @@ def web_proxy():
         url='https://'+url
     if not url:
         return redirect(url_for('dashboard'))
+    if _is_ad_url(url):
+        return Response('', status=204)
     if not _proxy_target_ok(url):
         return Response('目标地址不允许或无法解析（仅支持公网 http/https）', status=400, mimetype='text/plain; charset=utf-8')
     headers={'User-Agent': request.headers.get('User-Agent','Mozilla/5.0'),
@@ -974,9 +996,9 @@ def web_proxy():
     _cacheable=request.method=='GET' and re.search(r'\.(?:png|jpe?g|gif|webp|svg|ico|css|js|woff2?)(?:\?|$)', url, re.I)
     if _cacheable:
         _hit=_proxy_asset_cache.get(url)
-        if _hit and time.time()-_hit[0]<600:
+        if _hit and time.time()-_hit[0]<86400:
             resp=Response(_hit[2], status=200, content_type=_hit[1])
-            resp.headers['Cache-Control']='public, max-age=600'
+            resp.headers['Cache-Control']='public, max-age=86400'
             resp.headers['Content-Security-Policy']='sandbox allow-scripts allow-forms allow-popups allow-downloads'
             return resp
     try:
@@ -989,7 +1011,7 @@ def web_proxy():
     ctype=r.headers.get('Content-Type','application/octet-stream')
     text=raw.decode(r.encoding or 'utf-8', errors='replace')
     if 'text/html' in ctype:
-        body=_proxy_rewrite(text, final)
+        body=_proxy_rewrite(_proxy_strip_ads(text), final)
         bar=('<div style="position:sticky;top:0;z-index:99999;background:#0b2a4a;color:#dff1ff;'
              'padding:8px 12px;font:14px sans-serif;display:flex;gap:8px;align-items:center">'
              '<b>PyMonitor 代理</b><span style="opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'
@@ -1004,13 +1026,19 @@ def web_proxy():
         if sum(len(v[2]) for v in _proxy_asset_cache.values())>20*1024*1024:
             _proxy_asset_cache.clear()
         _proxy_asset_cache[url]=(time.time(), ctype, raw if 'text/css' not in ctype else resp.get_data())
-        resp.headers['Cache-Control']='public, max-age=600'
+        resp.headers['Cache-Control']='public, max-age=86400'
     resp.headers['X-Content-Type-Options']='nosniff'
     # Proxied pages are served from the panel's own origin; sandbox them into
     # an opaque origin (no allow-same-origin) so their scripts cannot use the
     # admin session to call panel endpoints such as /settings.
     resp.headers['Content-Security-Policy']='sandbox allow-scripts allow-forms allow-popups allow-downloads'
     resp.headers['Referrer-Policy']='no-referrer'
+    if 'gzip' in request.headers.get('Accept-Encoding','') and any(t in ctype for t in ('text/','javascript','json','svg')):
+        data=resp.get_data()
+        if len(data)>1024:
+            resp.set_data(_gzip.compress(data, 6))
+            resp.headers['Content-Encoding']='gzip'
+            resp.headers['Vary']='Accept-Encoding'
     return resp
 
 @app.route("/settings", methods=["GET", "POST"])
