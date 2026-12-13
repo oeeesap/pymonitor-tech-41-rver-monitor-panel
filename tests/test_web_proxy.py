@@ -75,3 +75,16 @@ def test_oversized_body_aborted(monkeypatch):
     _login(client)
     r = client.get("/p/https/good.example/big")
     assert r.status_code == 400
+
+
+def test_rewrite_srcset_poster_and_base():
+    html = ('<base href="https://cdn.example/"><img src="/a.jpg" '
+            'srcset="/a.jpg 1x, /a@2x.jpg 2x" data-src="/lazy.jpg">'
+            '<video poster="/cover.jpg"></video>'
+            '<style>@import "/theme.css";</style>')
+    out = panel._proxy_rewrite(html, "https://good.example/page/")
+    assert "<base" not in out
+    assert 'srcset="/p/https/good.example/a.jpg 1x, /p/https/good.example/a@2x.jpg 2x"' in out
+    assert 'data-src="/p/https/good.example/lazy.jpg"' in out
+    assert 'poster="/p/https/good.example/cover.jpg"' in out
+    assert '@import "/p/https/good.example/theme.css"' in out

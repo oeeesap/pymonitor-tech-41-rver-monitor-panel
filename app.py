@@ -973,7 +973,27 @@ def _proxy_rewrite(html, base):
             return m.group(0)
         absu=urljoin(base, v)
         return f'{attr}={q}{_clean_proxy_url(absu)}{q}'
-    html=re.sub(r'\b(href|src|action)\s*=\s*(["\'])(.*?)\2', repl, html, flags=re.I|re.S)
+    # <base> would send every relative URL back to the origin site (or break
+    # it against the panel domain); rewritten absolute URLs replace it.
+    html=re.sub(r'<base[^>]*>', '', html, flags=re.I)
+    html=re.sub(r'\b(href|src|action|poster|data-src|data-original|data-lazy-src)\s*=\s*(["\'])(.*?)\2', repl, html, flags=re.I|re.S)
+    def srcset_repl(m):
+        attr, q, val = m.group(1), m.group(2), m.group(3)
+        if 'data:' in val:
+            return m.group(0)
+        parts=[]
+        for cand in val.split(','):
+            cand=cand.strip()
+            if not cand:
+                continue
+            bits=cand.split()
+            bits[0]=_clean_proxy_url(urljoin(base, bits[0]))
+            parts.append(' '.join(bits))
+        return f'{attr}={q}{", ".join(parts)}{q}'
+    html=re.sub(r'\b(srcset|data-srcset)\s*=\s*(["\'])(.*?)\2', srcset_repl, html, flags=re.I|re.S)
+    html=re.sub(r'@import\s+(["\'])(.*?)\1',
+                lambda m: f'@import "{_clean_proxy_url(urljoin(base, m.group(2).strip()))}"',
+                html, flags=re.I)
     def css_repl(m):
         v=m.group(2).strip('\'" ')
         if not v or v.startswith(('data:','#')):
