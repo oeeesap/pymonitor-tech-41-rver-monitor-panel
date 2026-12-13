@@ -110,7 +110,7 @@ document.getElementById('q').addEventListener('input',e=>{const v=e.target.value
 <form id="pf" method="get" action="/webproxy"><input id="pu" name="url" placeholder="输入网址，如 example.com"><button>浏览 →</button></form>
 
 </section>
-${admin?`<form method="post" action="/add"><input name="name" placeholder="名称" required><input name="url" placeholder="https://example.com" required><input name="group" placeholder="分组（可选）"><button>＋ 添加监控</button></form><form method="post" action="/check"><button>立即检测</button></form>`
+${admin?`<form method="post" action="/add"><input name="name" placeholder="名称" required><input name="url" placeholder="https://example.com" required><select name="group" style="padding:12px;border-radius:12px;background:rgba(2,12,28,.85);color:#eaf6ff;border:1px solid rgba(125,211,252,.5)"><option value="默认分组">默认分组</option>${[...new Set([...groups,...list.map(m=>m.group||'默认分组')])].filter(g=>g!=='默认分组').map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select><button>＋ 添加监控</button></form><form method="post" action="/check"><button>立即检测</button></form>`
 :``}
 ${view==='groups'&&admin?`<form method="post" action="/addgroup" style="margin-top:14px"><input name="group" placeholder="新分组名称，如 alwaysdata" required><button>＋ 创建分组</button></form><p style="color:#9fc7e8">创建后，添加监控时分组填这个名字即可归到该组。</p>`:''}
 <div class="grid">${cards}${view==='groups'?groups.filter(g=>!list.some(m=>(m.group||'默认分组')===g)).map(g=>`<h2 style="grid-column:1/-1">🗂️ ${esc(g)}</h2><p style="color:#9fc7e8">暂无监控</p>`).join(''):''}${!cards?'<p style="color:#9fc7e8">暂无监控，登录后添加。</p>':''}</div>
