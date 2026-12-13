@@ -253,3 +253,11 @@ html.view-desktop .monitor-card,html.view-desktop .panel,html.view-desktop .rate
 /* View toggle auto-hide, reveals on hover/touch near corner */
 .view-toggle{opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .3s,transform .3s}
 .view-toggle:hover,.view-toggle:focus,.view-toggle.show{opacity:1;transform:none;pointer-events:auto}
+
+/* web proxy panel */
+.proxy-panel{margin:16px 0;padding:18px 20px;border-radius:18px;background:linear-gradient(135deg,rgba(14,42,80,.92),rgba(8,25,52,.94));border:1px solid rgba(56,189,248,.45);box-shadow:0 0 24px rgba(37,99,235,.25);width:100%;box-sizing:border-box}
+.proxy-head{display:flex;gap:14px;align-items:center}.proxy-icon{font-size:30px;width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 30%,#38bdf8,#1d4ed8);box-shadow:0 0 18px rgba(56,189,248,.7)}
+.proxy-head h2{margin:0;color:#eaf6ff}.proxy-head p{margin:3px 0 0;color:#9fc7e8;font-size:13px}
+.proxy-form{display:flex;gap:10px;margin-top:14px}.proxy-form input{flex:1;min-width:0;padding:12px 14px;border-radius:12px;border:1px solid rgba(125,211,252,.5);background:rgba(2,12,28,.75);color:#eaf6ff;font-size:15px}
+.proxy-quick{margin-top:10px;color:#9fc7e8;font-size:13px;display:flex;gap:14px;flex-wrap:wrap}.proxy-quick a{color:#7dd3fc;text-decoration:none}
+@media(max-width:640px){.proxy-form{flex-direction:column}}

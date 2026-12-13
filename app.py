@@ -14,7 +14,8 @@ from decimal import Decimal
 from functools import wraps
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin, quote
+import ipaddress
 
 import requests
 from flask import Flask, render_template, request, redirect, url_for, session, flash, abort, jsonify, Response, stream_with_context
@@ -870,6 +871,89 @@ def bridge_photo():
 def api_server_ip():
     return jsonify(server_ip_info(force=request.args.get("refresh") == "1"))
 
+
+
+# ---- Web proxy (admin only, uses this server as egress) ----
+def _proxy_target_ok(url):
+    try:
+        u=urlparse(url)
+    except Exception:
+        return False
+    if u.scheme not in ('http','https') or not u.hostname:
+        return False
+    host=u.hostname.lower()
+    if host in ('localhost',) or host.endswith('.local') or host.endswith('.internal'):
+        return False
+    try:
+        infos=socket.getaddrinfo(host, None)
+    except OSError:
+        return False
+    for info in infos:
+        try:
+            ip=ipaddress.ip_address(info[4][0])
+        except ValueError:
+            continue
+        _priv=[ipaddress.ip_network(n) for n in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','127.0.0.0/8','169.254.0.0/16','::1/128','fe80::/10','fc00::/7')]
+        if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified or any(ip in n for n in _priv):
+            return False
+    return True
+
+def _proxy_rewrite(html, base):
+    def repl(m):
+        attr, q, val = m.group(1), m.group(2), m.group(3)
+        v=val.strip()
+        if not v or v.startswith(('#','javascript:','data:','mailto:','tel:')):
+            return m.group(0)
+        absu=urljoin(base, v)
+        return f'{attr}={q}/webproxy?url={quote(absu, safe="")}{q}'
+    html=re.sub(r'\b(href|src|action)\s*=\s*(["\'])(.*?)\2', repl, html, flags=re.I|re.S)
+    def css_repl(m):
+        v=m.group(2).strip('\'" ')
+        if not v or v.startswith(('data:','#')):
+            return m.group(0)
+        return f'url(/webproxy?url={quote(urljoin(base,v), safe="")})'
+    html=re.sub(r'url\(([^)]*)\)', lambda m: css_repl(type('M',(),{'group':lambda self,i,m=m: m.group(0) if i==0 else m.group(1)})()), html, flags=re.I)
+    # remove CSP / frame blockers in meta
+    html=re.sub(r'<meta[^>]+http-equiv=["\']Content-Security-Policy["\'][^>]*>', '', html, flags=re.I)
+    return html
+
+@app.route("/webproxy", methods=["GET","POST"])
+@login_required
+def web_proxy():
+    url=(request.args.get("url") or request.form.get("url") or "").strip()
+    if url and not re.match(r'https?://', url, re.I):
+        url='https://'+url
+    if not url:
+        return redirect(url_for('dashboard'))
+    if not _proxy_target_ok(url):
+        return Response('目标地址不允许或无法解析（仅支持公网 http/https）', status=400, mimetype='text/plain; charset=utf-8')
+    headers={'User-Agent': request.headers.get('User-Agent','Mozilla/5.0'),
+             'Accept': request.headers.get('Accept','*/*'),
+             'Accept-Language': request.headers.get('Accept-Language','zh-CN,zh;q=0.9,en;q=0.8')}
+    try:
+        if request.method=='POST':
+            data={k:v for k,v in request.form.items() if k!='url'}
+            r=requests.post(url, data=data, headers=headers, timeout=25, allow_redirects=True)
+        else:
+            r=requests.get(url, headers=headers, timeout=25, allow_redirects=True)
+    except requests.RequestException as e:
+        return Response(f'代理请求失败：{e}', status=502, mimetype='text/plain; charset=utf-8')
+    ctype=r.headers.get('Content-Type','application/octet-stream')
+    final=r.url
+    if 'text/html' in ctype:
+        body=_proxy_rewrite(r.text, final)
+        bar=('<div style="position:sticky;top:0;z-index:99999;background:#0b2a4a;color:#dff1ff;'
+             'padding:8px 12px;font:14px sans-serif;display:flex;gap:8px;align-items:center">'
+             '<b>PyMonitor 代理</b><span style="opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'
+             + final.replace('<','&lt;') + '</span><a href="/" style="color:#7dd3fc;margin-left:auto">返回面板</a></div>')
+        body=re.sub(r'(<body[^>]*>)', r'\1'+bar, body, count=1, flags=re.I) if re.search(r'<body', body, re.I) else bar+body
+        resp=Response(body, status=r.status_code, mimetype='text/html; charset=utf-8')
+    elif 'text/css' in ctype:
+        resp=Response(_proxy_rewrite(r.text, final), status=r.status_code, mimetype='text/css; charset=utf-8')
+    else:
+        resp=Response(r.content, status=r.status_code, content_type=ctype)
+    resp.headers['X-Content-Type-Options']='nosniff'
+    return resp
 
 @app.route("/settings", methods=["GET", "POST"])
 @login_required

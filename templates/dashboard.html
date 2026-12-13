@@ -52,6 +52,14 @@
   load(false);
 })();
 </script>
+<section class="proxy-panel" aria-label="在线网络代理">
+  <div class="proxy-head"><span class="proxy-icon">🌐</span><div><h2>在线网络代理</h2><p>通过当前服务器访问网页 · 登录后可用</p></div></div>
+  <form class="proxy-form" method="get" action="{{ url_for('web_proxy') }}" target="_blank">
+    <input type="text" name="url" placeholder="输入网址，如 example.com 或 https://…" autocomplete="off" required>
+    <button type="submit" class="btn primary">代理访问 →</button>
+  </form>
+  <div class="proxy-quick"><span>快捷：</span><a target="_blank" href="{{ url_for('web_proxy', url='https://example.com') }}">example.com</a><a target="_blank" href="{{ url_for('web_proxy', url='https://www.google.com') }}">Google</a><a target="_blank" href="{{ url_for('web_proxy', url='https://www.youtube.com') }}">YouTube</a><a target="_blank" href="{{ url_for('web_proxy', url='https://github.com') }}">GitHub</a></div>
+</section>
 <div class="section-heading"><div><h2>监控项目</h2><p class="muted">服务状态与最近检测记录 · 支持自定义分组</p></div><div class="heading-actions"><a class="btn ghost" href="{{ url_for('groups_manage') }}">管理分组</a><a class="btn ghost" href="{{ url_for('public_status') }}" target="_blank" rel="noopener">公开状态页 ↗</a><span class="count-pill">{{ enabled }} 个启用</span></div></div>
 {% for group in grouped_monitors %}
 <section class="monitor-group" data-group-id="{{ group.id }}">
