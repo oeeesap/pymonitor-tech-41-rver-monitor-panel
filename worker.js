@@ -4,6 +4,8 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function load(env){try{return JSON.parse(await env.MONITORS.get('monitors')||'[]')}catch{return[]}}
 async function save(env,m){await env.MONITORS.put('monitors',JSON.stringify(m))}
+async function dbInit(env){if(!env.DB)return;await env.DB.batch([env.DB.prepare("CREATE TABLE IF NOT EXISTS checks(id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT,up INTEGER,latency INTEGER,msg TEXT,ts INTEGER)"),env.DB.prepare("CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,url TEXT,name TEXT,kind TEXT,ts INTEGER)")]);}
+async function dbLog(env,list,prev){if(!env.DB)return;try{await dbInit(env);const stmts=[];for(const m of list){stmts.push(env.DB.prepare("INSERT INTO checks(url,up,latency,msg,ts) VALUES(?,?,?,?,?)").bind(m.url,m.up?1:0,m.latency||0,m.msg||'',Date.now()));const o=(prev||[]).find(x=>x.url===m.url);if(o&&o.up!==m.up)stmts.push(env.DB.prepare("INSERT INTO events(url,name,kind,ts) VALUES(?,?,?,?)").bind(m.url,m.name,m.up?'恢复':'故障',Date.now()));}if(stmts.length)await env.DB.batch(stmts);}catch(e){}}
 async function checkOne(m){
   const t=Date.now(); let up=false,code=0,msg='';
   try{const r=await fetch(m.url,{redirect:'manual',signal:AbortSignal.timeout(12000),headers:{'User-Agent':'PyMonitor-Workers/1.0'}});
@@ -23,7 +25,9 @@ async function runChecks(env){
       }
     }
   }
+  await dbLog(env,out,list);
   await save(env,out);
+  try{await env.MONITORS.put('backup-'+new Date().toISOString().slice(0,10),JSON.stringify(out));}catch(e){}
 }
 function authed(req,env){
   const c=req.headers.get('Cookie')||'';
