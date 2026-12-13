@@ -52,7 +52,7 @@ def test_redirect_to_internal_blocked(monkeypatch):
                         lambda *a, **kw: FakeResp(302, {"Location": "http://evil.example/admin"}))
     client = panel.app.test_client()
     _login(client)
-    r = client.get("/webproxy?url=https://good.example/")
+    r = client.get("/p/https/good.example/")
     assert r.status_code == 400
 
 
@@ -61,7 +61,7 @@ def test_proxied_page_is_sandboxed(monkeypatch):
     monkeypatch.setattr(panel._proxy_session, "request", lambda *a, **kw: FakeResp())
     client = panel.app.test_client()
     _login(client)
-    r = client.get("/webproxy?url=https://good.example/")
+    r = client.get("/p/https/good.example/")
     assert r.status_code == 200
     csp = r.headers.get("Content-Security-Policy", "")
     assert "sandbox" in csp and "allow-same-origin" not in csp
@@ -73,5 +73,5 @@ def test_oversized_body_aborted(monkeypatch):
     monkeypatch.setattr(panel._proxy_session, "request", lambda *a, **kw: big)
     client = panel.app.test_client()
     _login(client)
-    r = client.get("/webproxy?url=https://good.example/big")
+    r = client.get("/p/https/good.example/big")
     assert r.status_code == 400

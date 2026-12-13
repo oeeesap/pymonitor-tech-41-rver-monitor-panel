@@ -53,10 +53,10 @@
 })();
 </script>
 <section class="proxy-panel" aria-label="在线网络代理">
-  <div class="proxy-head"><span class="proxy-icon">🌐</span><div><h2>在线网络代理</h2><p>通过当前服务器访问网页 · 登录后可用</p></div></div>
+  <div class="proxy-head"><span class="proxy-icon">🌐</span><div><h2>在线网络代理</h2><p>选好网址，通过当前服务器（法国）访问任意网站 · 无广告 · 登录后可用</p></div></div>
   <form class="proxy-form" method="get" action="{{ url_for('web_proxy') }}" target="_blank">
     <input type="text" name="url" placeholder="输入网址，如 example.com 或 https://…" autocomplete="off" required>
-    <button type="submit" class="btn primary">代理访问 →</button>
+    <span class="proxy-country">🇫🇷 法国 · 当前服务器</span><button type="submit" class="btn primary">浏览 →</button>
   </form>
   <div class="proxy-quick"><span>快捷：</span><a target="_blank" href="{{ url_for('web_proxy', url='https://example.com') }}">example.com</a><a target="_blank" href="{{ url_for('web_proxy', url='https://www.google.com') }}">Google</a><a target="_blank" href="{{ url_for('web_proxy', url='https://www.youtube.com') }}">YouTube</a><a target="_blank" href="{{ url_for('web_proxy', url='https://github.com') }}">GitHub</a></div>
 </section>

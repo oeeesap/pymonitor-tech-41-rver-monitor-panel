@@ -287,3 +287,7 @@ html.view-desktop .monitor-card,html.view-desktop .panel,html.view-desktop .rate
 @keyframes navSpin{to{transform:rotate(360deg)}}
 @keyframes navBob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-2px) rotate(4deg)}}
 .side-label{padding:2px 10px 6px;letter-spacing:.18em;font-size:10px;opacity:.65}
+
+.proxy-panel{background-image:radial-gradient(rgba(96,165,250,.35) 1.2px,transparent 1.3px),linear-gradient(135deg,rgba(14,42,80,.94),rgba(8,25,52,.96));background-size:22px 22px,100% 100%}
+.proxy-country{display:grid;place-items:center;padding:0 14px;border-radius:12px;border:1px solid rgba(125,211,252,.45);color:#dff1ff;background:rgba(2,12,28,.7);white-space:nowrap;font-size:14px}
+@media(max-width:640px){.proxy-country{padding:10px}}

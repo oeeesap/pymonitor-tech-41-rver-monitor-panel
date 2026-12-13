@@ -958,6 +958,15 @@ def _proxy_strip_ads(html):
     html=html.replace(' autoplay','')
     return html
 
+
+def _clean_proxy_url(absu):
+    u=urlparse(absu)
+    if u.scheme not in ('http','https') or not u.netloc:
+        return '/webproxy?url='+quote(absu, safe='')
+    out=f"/p/{u.scheme}/{u.netloc}{u.path or '/'}"
+    if u.query: out+='?'+u.query
+    return out
+
 def _proxy_rewrite(html, base):
     def repl(m):
         attr, q, val = m.group(1), m.group(2), m.group(3)
@@ -965,13 +974,13 @@ def _proxy_rewrite(html, base):
         if not v or v.startswith(('#','javascript:','data:','mailto:','tel:')):
             return m.group(0)
         absu=urljoin(base, v)
-        return f'{attr}={q}/webproxy?url={quote(absu, safe="")}{q}'
+        return f'{attr}={q}{_clean_proxy_url(absu)}{q}'
     html=re.sub(r'\b(href|src|action)\s*=\s*(["\'])(.*?)\2', repl, html, flags=re.I|re.S)
     def css_repl(m):
         v=m.group(2).strip('\'" ')
         if not v or v.startswith(('data:','#')):
             return m.group(0)
-        return f'url(/webproxy?url={quote(urljoin(base,v), safe="")})'
+        return f'url({_clean_proxy_url(urljoin(base,v))})'
     html=re.sub(r'url\(([^)]*)\)', lambda m: css_repl(type('M',(),{'group':lambda self,i,m=m: m.group(0) if i==0 else m.group(1)})()), html, flags=re.I)
     # remove CSP / frame blockers in meta
     html=re.sub(r'<meta[^>]+http-equiv=["\']Content-Security-Policy["\'][^>]*>', '', html, flags=re.I)
@@ -985,6 +994,21 @@ def web_proxy():
         url='https://'+url
     if not url:
         return redirect(url_for('dashboard'))
+    if request.method=='GET':
+        return redirect(_clean_proxy_url(url))
+    return _do_proxy(url)
+
+@app.route("/p/<scheme>/<path:rest>", methods=["GET","POST"])
+@login_required
+def web_proxy_clean(scheme, rest):
+    if scheme not in ('http','https'):
+        abort(404)
+    url=f"{scheme}://{rest}"
+    if request.query_string:
+        url+='?'+request.query_string.decode()
+    return _do_proxy(url)
+
+def _do_proxy(url):
     if _is_ad_url(url):
         return Response('', status=204)
     if not _proxy_target_ok(url):
