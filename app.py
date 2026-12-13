@@ -833,8 +833,14 @@ def bridge_poll():
     for u in data.get("result", []):
         offset = max(offset, u["update_id"] + 1)
         m = u.get("message") or {}
-        if str(m.get("chat", {}).get("id")) == str(chat_id) and m.get("text"):
-            msgs.append({"text": m["text"], "date": m.get("date")})
+        if str(m.get("chat", {}).get("id")) == str(chat_id) and (m.get("text") or m.get("photo")):
+            item = {"text": m.get("text") or m.get("caption") or "", "date": m.get("date")}
+            if m.get("photo"):
+                fid = m["photo"][-1]["file_id"]
+                fr = requests.get(f"https://api.telegram.org/bot{token}/getFile", params={"file_id": fid}, timeout=15).json()
+                fp = (fr.get("result") or {}).get("file_path")
+                if fp: item["photo_url"] = f"https://api.telegram.org/file/bot{token}/{fp}"
+            msgs.append(item)
     with db() as con:
         con.execute("INSERT OR REPLACE INTO app_settings(key,value) VALUES('bridge_offset',?)", (str(offset),))
         con.commit()
