@@ -71,7 +71,7 @@ button{padding:12px 16px;border-radius:12px;border:0;background:#2563eb;color:#f
 .mtitle{flex:1;min-width:0}.mtitle h3{margin:0}.mtitle a{color:#7dd3fc;font-size:12px;word-break:break-all}.pill{display:inline-block;margin-top:5px;padding:3px 9px;border-radius:999px;background:rgba(34,229,132,.15);color:#34d399;font-size:12px}.down .pill{background:rgba(255,77,109,.15);color:#fb7185}
 .lat{font-size:20px;font-weight:800;color:#7dd3fc}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.metrics span{display:block;color:#9fc7e8;font-size:12px}.metrics b{font-size:13px}.hist{display:flex;gap:2px;margin-top:12px}.hist i{flex:1;height:18px;border-radius:3px;background:#22e584}.hist i.down{background:#ff4d6d}.hist i.empty{background:rgba(255,255,255,.12)}
 @media(max-width:700px){.side{width:84px;padding:14px 6px}.brand span,.label{display:none}.nav a{flex-direction:column;gap:4px;padding:10px 2px;font-size:11px;text-align:center}.main{padding:14px}.stats{grid-template-columns:1fr 1fr}.stat b{font-size:24px}.sico{width:44px;height:44px}}
-${view==='public'?'<style>#setpanel,form,.proxy{display:none!important}</style>':''}</style></head><body><div class="layout">
+${view==='public'?'#setpanel,form,.proxy{display:none!important}':''}</style></head><body><div class="layout">
 <aside class="side"><div class="brand"><div class="shield">🛡️</div><span>PyMonitor</span></div><div class="label">MONITORING</div>
 <nav class="nav">
 <a class="active" href="/"><i class="ico c1">🧭</i><span>总览仪表盘</span></a>
@@ -110,7 +110,7 @@ document.getElementById('q').addEventListener('input',e=>{const v=e.target.value
 
 </section>
 ${admin?`<form method="post" action="/add"><input name="name" placeholder="名称" required><input name="url" placeholder="https://example.com" required><input name="group" placeholder="分组（可选）"><button>＋ 添加监控</button></form><form method="post" action="/check"><button>立即检测</button></form>`
-:`<form method="post" action="/login"><input type="password" name="password" placeholder="管理员密码"><button>登录管理</button></form>`}
+:`<div style="margin-top:14px"><a href="/login"><button>🔐 登录管理</button></a></div>`}
 <div class="grid">${cards||'<p style="color:#9fc7e8">暂无监控，登录后添加。</p>'}</div>
 </main></div></body></html>`;
 }
@@ -118,6 +118,9 @@ export default{
   async scheduled(event,env,ctx){ctx.waitUntil(runChecks(env))},
   async fetch(req,env){
     const u=new URL(req.url);
+    if(u.pathname==='/login'&&req.method==='GET'){
+      return new Response(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>登录 · PyMonitor</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui;background:radial-gradient(800px 500px at 80% -10%,#1d4ed866,transparent),linear-gradient(160deg,#0a1f3d,#061226);color:#eaf6ff}.card{width:min(360px,calc(100vw - 32px));padding:28px;border-radius:20px;background:rgba(14,42,80,.85);border:1px solid rgba(56,189,248,.45);box-shadow:0 0 30px rgba(56,189,248,.25);text-align:center}.logo{width:64px;height:64px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;font-size:30px;background:radial-gradient(circle at 35% 30%,#7dd3fc,#2563eb);box-shadow:0 0 24px rgba(56,189,248,.7)}input{width:100%;box-sizing:border-box;padding:13px;border-radius:12px;border:1px solid rgba(125,211,252,.5);background:rgba(2,12,28,.75);color:#eaf6ff;margin:14px 0}button{width:100%;padding:13px;border-radius:12px;border:0;background:linear-gradient(135deg,#38bdf8,#2563eb);color:#fff;font-weight:800;cursor:pointer}.pill{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(34,229,132,.15);color:#34d399;font-size:12px}</style></head><body><div class="card"><div class="logo">🛡️</div><h1 style="margin:0">PyMonitor</h1><p class="pill">● 监控服务运行中</p><form method="post" action="/login"><input type="password" name="password" placeholder="管理员密码" autofocus><button>登录</button></form><p><a href="/" style="color:#7dd3fc">← 返回公开状态页</a></p></div></body></html>`,{headers:{'Content-Type':'text/html;charset=utf-8'}});
+    }
     if(u.pathname==='/login'&&req.method==='POST'){
       const f=await req.formData();
       if(f.get('password')===env.ADMIN_PASSWORD)
