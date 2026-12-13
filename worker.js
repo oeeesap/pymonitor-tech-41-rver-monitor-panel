@@ -144,7 +144,7 @@ export default{
       if(u.pathname==='/addgroup'){const g=String(f.get('group')||'').trim();if(g){let gs=[];try{gs=JSON.parse(await env.MONITORS.get('groups')||'[]')}catch(e){}if(!gs.includes(g))gs.push(g);await env.MONITORS.put('groups',JSON.stringify(gs));}}
       if(u.pathname==='/delete'){list=list.filter(m=>m.url!==String(f.get('url'))); await save(env,list);}
       if(u.pathname==='/check'){await runChecks(env);}
-      return Response.redirect(u.origin+'/',302);
+      return Response.redirect(u.origin+(u.pathname==='/addgroup'?'/?view=groups':'/'),302);
     }
     if(u.pathname==='/'&&!u.searchParams.get('view')&&!authed(req,env))return Response.redirect(new URL('/login',req.url),302);
     return new Response(page(await load(env),authed(req,env),req.cf||{},u.searchParams.get('view')||'',JSON.parse(await env.MONITORS.get('groups').catch(()=>null)||'[]')),{headers:{'Content-Type':'text/html;charset=utf-8'}});
