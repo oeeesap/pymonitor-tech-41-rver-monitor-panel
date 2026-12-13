@@ -9,7 +9,7 @@ async function checkOne(m){
   try{const r=await fetch(m.url,{redirect:'manual',signal:AbortSignal.timeout(12000),headers:{'User-Agent':'PyMonitor-Workers/1.0'}});
     code=r.status; up=code>=200&&code<400; msg='HTTP '+code; await r.body?.cancel();
   }catch(e){msg=String(e.message||e).slice(0,120)}
-  return {...m,up,code,msg,latency:Date.now()-t,checked:Date.now()};
+  const history=[...(m.history||[]),up?'up':'down'].slice(-36);return {...m,up,code,msg,latency:Date.now()-t,checked:Date.now(),history};
 }
 async function runChecks(env){
   const list=await load(env); if(!list.length)return;
@@ -33,7 +33,7 @@ function page(list,admin,cf={}){
   const up=list.filter(m=>m.up).length, down=list.length-up;
   const avg=list.length?Math.round(list.reduce((a,m)=>a+(m.latency||0),0)/list.length):0;
   const rate=list.length?Math.round(up*100/list.length):0;
-  const cards=list.map(m=>`<article class="mcard ${m.up?'up':'down'}"><div class="mtop"><div class="sym">${esc((m.name||'?')[0].toUpperCase())}<i></i></div><div class="mtitle"><h3>${esc(m.name)}</h3><a href="${esc(m.url)}" target="_blank">${esc(m.url)}</a><span class="pill">${m.up?'● 在线':'● 离线'}</span></div><div class="lat">${m.latency??'-'} ms</div></div><div class="metrics"><div><span>响应时间</span><b>${m.latency??'-'} ms</b></div><div><span>状态</span><b>${esc(m.msg||'未检测')}</b></div><div><span>最近检测</span><b>${m.checked?new Date(m.checked).toLocaleString('zh-CN'):'-'}</b></div></div>${admin?`<form method="post" action="/delete"><input type="hidden" name="url" value="${esc(m.url)}"><button class="del">删除</button></form>`:''}</article>`).join('');
+  const cards=list.map(m=>`<article class="mcard ${m.up?'up':'down'}"><div class="mtop"><div class="sym">${esc((m.name||'?')[0].toUpperCase())}<i></i></div><div class="mtitle"><h3>${esc(m.name)}</h3><a href="${esc(m.url)}" target="_blank">${esc(m.url)}</a><span class="pill">${m.up?'● 在线':'● 离线'}</span></div><div class="lat">${m.latency??'-'} ms</div></div><div class="metrics"><div><span>响应时间</span><b>${m.latency??'-'} ms</b></div><div><span>状态</span><b>${esc(m.msg||'未检测')}</b></div><div><span>最近检测</span><b>${m.checked?new Date(m.checked).toLocaleString('zh-CN'):'-'}</b></div></div><div class="hist">${(m.history||[]).map(h=>`<i class="${h}"></i>`).join('')}${'<i class="empty"></i>'.repeat(Math.max(0,36-(m.history||[]).length))}</div>${admin?`<form method="post" action="/delete"><input type="hidden" name="url" value="${esc(m.url)}"><button class="del">删除</button></form>`:''}</article>`).join('');
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PyMonitor Workers</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 80% -10%,#1d4ed866,transparent),radial-gradient(700px 500px at 0 110%,#0ea5e955,transparent),linear-gradient(160deg,#0a1f3d,#061226);color:#eaf6ff;min-height:100vh}
@@ -65,7 +65,7 @@ button{padding:12px 16px;border-radius:12px;border:0;background:#2563eb;color:#f
 .mtop{display:flex;gap:12px;align-items:center}.sym{position:relative;width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:800;background:radial-gradient(circle at 35% 30%,#2dd4bf,#0f766e)}
 .sym i{position:absolute;right:1px;bottom:3px;width:11px;height:11px;border-radius:50%;background:#22e584;border:2px solid #081a36}.down .sym i{background:#ff4d6d}
 .mtitle{flex:1;min-width:0}.mtitle h3{margin:0}.mtitle a{color:#7dd3fc;font-size:12px;word-break:break-all}.pill{display:inline-block;margin-top:5px;padding:3px 9px;border-radius:999px;background:rgba(34,229,132,.15);color:#34d399;font-size:12px}.down .pill{background:rgba(255,77,109,.15);color:#fb7185}
-.lat{font-size:20px;font-weight:800;color:#7dd3fc}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.metrics span{display:block;color:#9fc7e8;font-size:12px}.metrics b{font-size:13px}
+.lat{font-size:20px;font-weight:800;color:#7dd3fc}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.metrics span{display:block;color:#9fc7e8;font-size:12px}.metrics b{font-size:13px}.hist{display:flex;gap:2px;margin-top:12px}.hist i{flex:1;height:18px;border-radius:3px;background:#22e584}.hist i.down{background:#ff4d6d}.hist i.empty{background:rgba(255,255,255,.12)}
 @media(max-width:700px){.side{width:64px;padding:14px 8px}.brand span,.label,.nav a span{display:none}.main{padding:14px}.stats{grid-template-columns:1fr 1fr}.stat b{font-size:24px}.sico{width:44px;height:44px}}
 </style></head><body><div class="layout">
 <aside class="side"><div class="brand"><div class="shield">🛡️</div><span>PyMonitor</span></div><div class="label">MONITORING</div>
@@ -78,6 +78,16 @@ button{padding:12px 16px;border-radius:12px;border:0;background:#2563eb;color:#f
 <a href="https://jd.xccde.nyc.mn" target="_blank"><i class="ico c6">💬</i><span>反馈问题</span></a>
 </nav></aside>
 <main class="main"><h1>运行总览<span style="color:#38bdf8">.</span></h1><div class="sub">实时掌握所有服务的运行状态 · Workers 边缘节点 · 每分钟自动检测</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px"><input id="q" placeholder="🔍 搜索监控项目…" style="flex:1"><span id="clock" style="align-self:center;color:#9fc7e8"></span></div>
+<div class="srv" style="margin:0 0 14px"><b>⚙️ 显示设置</b> <span style="color:#9fc7e8">字体</span> ${['超大','大','中','小','超小'].map((t,i)=>`<button type="button" onclick="setFont(${[1.5,1.3,1,.9,.8][i]})">${t}</button>`).join(' ')} <span style="color:#9fc7e8">皮肤</span> ${[['军蓝',''],['夜间','brightness(.75)'],['星云紫','hue-rotate(45deg)'],['翡翠绿','hue-rotate(90deg)'],['胭脂红','hue-rotate(140deg)'],['琥珀金','hue-rotate(190deg)']].map(x=>`<button type="button" onclick="setSkin('${x[1]}')">${x[0]}</button>`).join(' ')}</div>
+<script>
+function setFont(z){document.body.style.zoom=z;localStorage.pmfont=z}
+function setSkin(f){document.body.style.filter=f;localStorage.pmskin=f}
+if(localStorage.pmfont)document.body.style.zoom=localStorage.pmfont;
+if(localStorage.pmskin)document.body.style.filter=localStorage.pmskin;
+setInterval(()=>{const c=document.getElementById('clock');if(c)c.textContent=new Date().toLocaleString('zh-CN',{hour12:false})},1000);
+document.getElementById('q').addEventListener('input',e=>{const v=e.target.value.toLowerCase();document.querySelectorAll('.mcard').forEach(c=>c.style.display=c.textContent.toLowerCase().includes(v)?'':'none')});
+</script>
 <div class="stats">
 <div class="stat s-total"><div class="sico">▤</div><div><small>监控项目</small><b>${list.length}</b><small>已配置项目</small></div></div>
 <div class="stat s-online"><div class="sico">✓</div><div><small>在线服务</small><b>${up}</b><small>最近一次检测正常</small></div></div>
@@ -90,7 +100,7 @@ button{padding:12px 16px;border-radius:12px;border:0;background:#2563eb;color:#f
 <form id="pf"><input id="pu" placeholder="输入网址，如 example.com"><button>浏览 →</button></form>
 <script>document.getElementById('pf').onsubmit=e=>{e.preventDefault();let v=document.getElementById('pu').value.trim();if(!v)return;if(!/^https?:\\/\\//.test(v))v='https://'+v;const u=new URL(v);window.open('/p/'+u.protocol.slice(0,-1)+'/'+u.host+u.pathname+u.search,'_blank')};</script>
 </section>
-${admin?`<form method="post" action="/add"><input name="name" placeholder="名称" required><input name="url" placeholder="https://example.com" required><button>＋ 添加监控</button></form><form method="post" action="/check"><button>立即检测</button></form>`
+${admin?`<form method="post" action="/add"><input name="name" placeholder="名称" required><input name="url" placeholder="https://example.com" required><input name="group" placeholder="分组（可选）"><button>＋ 添加监控</button></form><form method="post" action="/check"><button>立即检测</button></form>`
 :`<form method="post" action="/login"><input type="password" name="password" placeholder="管理员密码"><button>登录管理</button></form>`}
 <div class="grid">${cards||'<p style="color:#9fc7e8">暂无监控，登录后添加。</p>'}</div>
 </main></div></body></html>`;
@@ -116,7 +126,7 @@ export default{
       if(!authed(req,env))return new Response('请先登录',{status:401});
       const f=await req.formData(); let list=await load(env);
       if(u.pathname==='/add'){let url=String(f.get('url')); if(!/^https?:\/\//.test(url))url='https://'+url;
-        list.push({name:String(f.get('name')),url}); await save(env,list);}
+        list.push({name:String(f.get('name')),url,group:String(f.get('group')||'默认分组')}); await save(env,list);}
       if(u.pathname==='/delete'){list=list.filter(m=>m.url!==String(f.get('url'))); await save(env,list);}
       if(u.pathname==='/check'){await runChecks(env);}
       return Response.redirect(u.origin+'/',302);
