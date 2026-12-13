@@ -1,0 +1,126 @@
+// PyMonitor Workers 版（单文件）
+// 绑定: KV 命名空间 MONITORS；环境变量: ADMIN_PASSWORD（必填）, TG_TOKEN/TG_CHAT（可选）
+// Cron: 每分钟触发 scheduled 检查全部监控（wrangler.toml 里配 crons = ["* * * * *"]）
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function load(env){try{return JSON.parse(await env.MONITORS.get('monitors')||'[]')}catch{return[]}}
+async function save(env,m){await env.MONITORS.put('monitors',JSON.stringify(m))}
+async function checkOne(m){
+  const t=Date.now(); let up=false,code=0,msg='';
+  try{const r=await fetch(m.url,{redirect:'manual',signal:AbortSignal.timeout(12000),headers:{'User-Agent':'PyMonitor-Workers/1.0'}});
+    code=r.status; up=code>=200&&code<400; msg='HTTP '+code; await r.body?.cancel();
+  }catch(e){msg=String(e.message||e).slice(0,120)}
+  return {...m,up,code,msg,latency:Date.now()-t,checked:Date.now()};
+}
+async function runChecks(env){
+  const list=await load(env); if(!list.length)return;
+  const out=await Promise.all(list.map(checkOne));
+  // 状态变化发 Telegram
+  if(env.TG_TOKEN&&env.TG_CHAT){
+    for(let i=0;i<out.length;i++){
+      if(list[i].up!==undefined&&list[i].up!==out[i].up){
+        const text=`${out[i].up?'✅ 恢复':'🔴 故障'} ${out[i].name}\n${out[i].url}\n${out[i].msg}`;
+        await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:env.TG_CHAT,text})}).catch(()=>{});
+      }
+    }
+  }
+  await save(env,out);
+}
+function authed(req,env){
+  const c=req.headers.get('Cookie')||'';
+  return env.ADMIN_PASSWORD&&c.includes('pm_auth='+env.ADMIN_PASSWORD);
+}
+function page(list,admin,cf={}){
+  const up=list.filter(m=>m.up).length, down=list.length-up;
+  const avg=list.length?Math.round(list.reduce((a,m)=>a+(m.latency||0),0)/list.length):0;
+  const rate=list.length?Math.round(up*100/list.length):0;
+  const cards=list.map(m=>`<article class="mcard ${m.up?'up':'down'}"><div class="mtop"><div class="sym">${esc((m.name||'?')[0].toUpperCase())}<i></i></div><div class="mtitle"><h3>${esc(m.name)}</h3><a href="${esc(m.url)}" target="_blank">${esc(m.url)}</a><span class="pill">${m.up?'● 在线':'● 离线'}</span></div><div class="lat">${m.latency??'-'} ms</div></div><div class="metrics"><div><span>响应时间</span><b>${m.latency??'-'} ms</b></div><div><span>状态</span><b>${esc(m.msg||'未检测')}</b></div><div><span>最近检测</span><b>${m.checked?new Date(m.checked).toLocaleString('zh-CN'):'-'}</b></div></div>${admin?`<form method="post" action="/delete"><input type="hidden" name="url" value="${esc(m.url)}"><button class="del">删除</button></form>`:''}</article>`).join('');
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PyMonitor Workers</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:radial-gradient(900px 500px at 80% -10%,#1d4ed866,transparent),radial-gradient(700px 500px at 0 110%,#0ea5e955,transparent),linear-gradient(160deg,#0a1f3d,#061226);color:#eaf6ff;min-height:100vh}
+.layout{display:flex}.side{width:190px;flex:none;min-height:100vh;padding:18px 12px;background:linear-gradient(180deg,rgba(10,22,48,.96),rgba(6,14,34,.96));border-right:1px solid rgba(96,165,250,.25);position:sticky;top:0;height:100vh}
+.brand{display:flex;gap:9px;align-items:center;font-weight:800;padding:4px 8px 14px}.shield{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;background:linear-gradient(135deg,#42e695,#16a66a);animation:bob 3s ease-in-out infinite}
+.label{padding:2px 10px 6px;letter-spacing:.18em;font-size:10px;opacity:.65}
+.nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;color:#eaf6ff;text-decoration:none;font-size:14px}
+.nav a.active{background:rgba(37,99,235,.35)}
+.ico{position:relative;width:30px;height:30px;flex:none;display:grid;place-items:center;font-style:normal;font-size:16px;border-radius:50%;isolation:isolate;animation:bob 2.8s ease-in-out infinite}
+.ico::before{content:"";position:absolute;inset:0;border-radius:50%;z-index:-1;animation:spin 5s linear infinite}
+.ico::after{content:"";position:absolute;inset:2px;border-radius:50%;background:rgba(6,18,38,.85);z-index:-1}
+.c1::before{background:conic-gradient(#38bdf8,#2563eb,#38bdf8)}.c2::before{background:conic-gradient(#34d399,#059669,#34d399)}.c3::before{background:conic-gradient(#22d3ee,#0891b2,#22d3ee)}.c4::before{background:conic-gradient(#c084fc,#7c3aed,#c084fc)}.c5::before{background:conic-gradient(#fb7185,#e11d48,#fb7185)}.c6::before{background:conic-gradient(#fbbf24,#d97706,#fbbf24)}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes bob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-2px) rotate(4deg)}}
+.main{flex:1;padding:22px;min-width:0}h1{margin:0;font-size:30px}.sub{color:#9fc7e8;margin:6px 0 16px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.stat{border-radius:18px;padding:18px;display:flex;gap:14px;align-items:center;border:1px solid rgba(125,211,252,.35)}
+.s-total{background:linear-gradient(135deg,#123a7a,#0b2450)}.s-online{background:linear-gradient(135deg,#065f46,#052e22)}.s-offline{background:linear-gradient(135deg,#7f1d3a,#3b0a1c)}.s-lat{background:linear-gradient(135deg,#5b21b6,#2e1065)}
+.sico{width:56px;height:56px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:24px;background:radial-gradient(circle at 35% 30%,#7dd3fc,#2563eb);box-shadow:0 0 20px rgba(56,189,248,.7)}
+.stat small{color:#bcd9f5}.stat b{font-size:32px;display:block;line-height:1.1}
+.rate{margin-top:14px;border-radius:18px;padding:18px;background:rgba(14,42,80,.85);border:1px solid rgba(56,189,248,.4);display:flex;gap:18px;align-items:center}
+.ring{width:96px;height:96px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#38bdf8 ${rate}%,rgba(255,255,255,.12) 0);box-shadow:0 0 24px rgba(56,189,248,.5)}
+.ring div{width:74px;height:74px;border-radius:50%;background:#081a36;display:grid;place-items:center;text-align:center}.ring b{font-size:22px}.ring span{font-size:11px;color:#9fc7e8}
+.srv,.proxy{margin-top:14px;border-radius:18px;padding:18px;border:1px solid rgba(56,189,248,.45);background:radial-gradient(rgba(96,165,250,.3) 1.2px,transparent 1.3px),linear-gradient(135deg,rgba(14,42,80,.94),rgba(8,25,52,.96));background-size:22px 22px,100% 100%}
+.globe{font-size:30px;width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 30%,#38bdf8,#1d4ed8);animation:spin 6s linear infinite;flex:none}
+form{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}input{padding:12px 14px;border-radius:12px;border:1px solid rgba(125,211,252,.5);background:rgba(2,12,28,.75);color:#eaf6ff;flex:1;min-width:140px}
+button{padding:12px 16px;border-radius:12px;border:0;background:#2563eb;color:#fff;cursor:pointer;font-weight:700}.del{background:transparent;color:#fb7185;padding:6px}
+.grid{display:grid;gap:14px;margin-top:16px}.mcard{background:rgba(10,28,56,.9);border:1px solid rgba(52,211,153,.45);border-radius:18px;padding:16px;box-shadow:0 0 18px rgba(16,185,129,.18)}
+.mcard.down{border-color:rgba(251,113,133,.55);box-shadow:0 0 18px rgba(225,29,72,.2)}
+.mtop{display:flex;gap:12px;align-items:center}.sym{position:relative;width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:800;background:radial-gradient(circle at 35% 30%,#2dd4bf,#0f766e)}
+.sym i{position:absolute;right:1px;bottom:3px;width:11px;height:11px;border-radius:50%;background:#22e584;border:2px solid #081a36}.down .sym i{background:#ff4d6d}
+.mtitle{flex:1;min-width:0}.mtitle h3{margin:0}.mtitle a{color:#7dd3fc;font-size:12px;word-break:break-all}.pill{display:inline-block;margin-top:5px;padding:3px 9px;border-radius:999px;background:rgba(34,229,132,.15);color:#34d399;font-size:12px}.down .pill{background:rgba(255,77,109,.15);color:#fb7185}
+.lat{font-size:20px;font-weight:800;color:#7dd3fc}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.metrics span{display:block;color:#9fc7e8;font-size:12px}.metrics b{font-size:13px}
+@media(max-width:700px){.side{width:64px;padding:14px 8px}.brand span,.label,.nav a span{display:none}.main{padding:14px}.stats{grid-template-columns:1fr 1fr}.stat b{font-size:24px}.sico{width:44px;height:44px}}
+</style></head><body><div class="layout">
+<aside class="side"><div class="brand"><div class="shield">🛡️</div><span>PyMonitor</span></div><div class="label">MONITORING</div>
+<nav class="nav">
+<a class="active" href="/"><i class="ico c1">🧭</i><span>总览仪表盘</span></a>
+<a href="/"><i class="ico c2">🌐</i><span>公开状态页</span></a>
+<a href="/"><i class="ico c3">📡</i><span>监控项目</span></a>
+<a href="/"><i class="ico c4">🗂️</i><span>监控分组</span></a>
+<a href="/"><i class="ico c5">⚠️</i><span>故障事件</span></a>
+<a href="https://jd.xccde.nyc.mn" target="_blank"><i class="ico c6">💬</i><span>反馈问题</span></a>
+</nav></aside>
+<main class="main"><h1>运行总览<span style="color:#38bdf8">.</span></h1><div class="sub">实时掌握所有服务的运行状态 · Workers 边缘节点 · 每分钟自动检测</div>
+<div class="stats">
+<div class="stat s-total"><div class="sico">▤</div><div><small>监控项目</small><b>${list.length}</b><small>已配置项目</small></div></div>
+<div class="stat s-online"><div class="sico">✓</div><div><small>在线服务</small><b>${up}</b><small>最近一次检测正常</small></div></div>
+<div class="stat s-offline"><div class="sico">!</div><div><small>离线服务</small><b>${down}</b><small>需要关注</small></div></div>
+<div class="stat s-lat"><div class="sico">⚡</div><div><small>平均响应</small><b>${avg} ms</b><small>在线项目平均值</small></div></div>
+</div>
+<section class="rate"><div class="ring"><div><div><b>${rate}%</b><br><span>在线率</span></div></div></div><div><h2 style="margin:0">整体在线率</h2><p style="color:#9fc7e8">${up} / ${list.length} 个服务在线</p></div></section>
+<section class="srv"><div style="display:flex;gap:14px;align-items:center"><div class="globe">🌐</div><div><small style="color:#34d399">● NODE ONLINE · 当前服务器</small><h2 style="margin:4px 0">Cloudflare Workers</h2><div style="color:#9fc7e8">${esc(cf.country||'边缘节点')} ${esc(cf.city||'')} ${esc(cf.colo||'')}</div></div></div></section>
+<section class="proxy"><div style="display:flex;gap:14px;align-items:center"><div class="globe">🌐</div><div><h2 style="margin:0">在线网络代理</h2><div style="color:#9fc7e8">通过 Cloudflare 边缘节点访问网页 · 登录后可用</div></div></div>
+<form id="pf"><input id="pu" placeholder="输入网址，如 example.com"><button>浏览 →</button></form>
+<script>document.getElementById('pf').onsubmit=e=>{e.preventDefault();let v=document.getElementById('pu').value.trim();if(!v)return;if(!/^https?:\\/\\//.test(v))v='https://'+v;const u=new URL(v);window.open('/p/'+u.protocol.slice(0,-1)+'/'+u.host+u.pathname+u.search,'_blank')};</script>
+</section>
+${admin?`<form method="post" action="/add"><input name="name" placeholder="名称" required><input name="url" placeholder="https://example.com" required><button>＋ 添加监控</button></form><form method="post" action="/check"><button>立即检测</button></form>`
+:`<form method="post" action="/login"><input type="password" name="password" placeholder="管理员密码"><button>登录管理</button></form>`}
+<div class="grid">${cards||'<p style="color:#9fc7e8">暂无监控，登录后添加。</p>'}</div>
+</main></div></body></html>`;
+}
+export default{
+  async scheduled(event,env,ctx){ctx.waitUntil(runChecks(env))},
+  async fetch(req,env){
+    const u=new URL(req.url);
+    if(u.pathname==='/login'&&req.method==='POST'){
+      const f=await req.formData();
+      if(f.get('password')===env.ADMIN_PASSWORD)
+        return new Response(null,{status:302,headers:{Location:'/', 'Set-Cookie':`pm_auth=${env.ADMIN_PASSWORD}; Path=/; HttpOnly; Secure; Max-Age=2592000`}});
+      return new Response('密码错误',{status:401});
+    }
+    if(u.pathname.startsWith('/p/')){ // 网页代理 /p/https/host/path
+      if(!authed(req,env))return new Response('请先登录',{status:401});
+      const m=u.pathname.match(/^\/p\/(https?)\/(.+)$/); if(!m)return new Response('bad',{status:400});
+      const target=`${m[1]}://${m[2]}${u.search}`;
+      const r=await fetch(target,{headers:{'User-Agent':req.headers.get('User-Agent')||'Mozilla/5.0'}});
+      return new Response(r.body,{status:r.status,headers:{'Content-Type':r.headers.get('Content-Type')||'text/html'}});
+    }
+    if(req.method==='POST'){
+      if(!authed(req,env))return new Response('请先登录',{status:401});
+      const f=await req.formData(); let list=await load(env);
+      if(u.pathname==='/add'){let url=String(f.get('url')); if(!/^https?:\/\//.test(url))url='https://'+url;
+        list.push({name:String(f.get('name')),url}); await save(env,list);}
+      if(u.pathname==='/delete'){list=list.filter(m=>m.url!==String(f.get('url'))); await save(env,list);}
+      if(u.pathname==='/check'){await runChecks(env);}
+      return Response.redirect(u.origin+'/',302);
+    }
+    return new Response(page(await load(env),authed(req,env),req.cf||{}),{headers:{'Content-Type':'text/html;charset=utf-8'}});
+  }
+};
