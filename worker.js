@@ -79,7 +79,9 @@ button{padding:12px 16px;border-radius:12px;border:0;background:#2563eb;color:#f
 </nav></aside>
 <main class="main"><h1>运行总览<span style="color:#38bdf8">.</span></h1><div class="sub">实时掌握所有服务的运行状态 · Workers 边缘节点 · 每分钟自动检测</div>
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px"><input id="q" placeholder="🔍 搜索监控项目…" style="flex:1"><span id="clock" style="align-self:center;color:#9fc7e8"></span></div>
-<div class="srv" style="margin:0 0 14px"><b>⚙️ 显示设置</b> <span style="color:#9fc7e8">字体</span> ${['超大','大','中','小','超小'].map((t,i)=>`<button type="button" onclick="setFont(${[1.5,1.3,1,.9,.8][i]})">${t}</button>`).join(' ')} <span style="color:#9fc7e8">皮肤</span> ${[['军蓝',''],['夜间','brightness(.75)'],['星云紫','hue-rotate(45deg)'],['翡翠绿','hue-rotate(90deg)'],['胭脂红','hue-rotate(140deg)'],['琥珀金','hue-rotate(190deg)']].map(x=>`<button type="button" onclick="setSkin('${x[1]}')">${x[0]}</button>`).join(' ')}</div>
+<div class="srv" style="margin:0 0 14px"><b>⚙️ 显示设置</b> <span style="color:#9fc7e8">字体</span> ${['超大','大','中','小','超小'].map((t,i)=>`<button type="button" onclick="setFont(${[1.5,1.3,1,.9,.8][i]})">${t}</button>`).join(' ')} <span style="color:#9fc7e8">皮肤</span> ${[['军蓝',''],['夜间','brightness(.75)'],['星云紫','hue-rotate(45deg)'],['翡翠绿','hue-rotate(90deg)'],['胭脂红','hue-rotate(140deg)'],['琥珀金','hue-rotate(190deg)']].map(x=>`<button type="button" onclick="setSkin('${x[1]}')">${x[0]}</button>`).join(' ')}<div style="margin-top:10px"><b>💾 数据备份</b> <a href="/backup" style="color:#7dd3fc">导出备份 JSON</a>
+<form method="post" action="/restore" style="display:flex;gap:8px;margin-top:8px"><input name="data" placeholder="粘贴备份 JSON 恢复"><button>恢复</button></form>
+<div style="color:#9fc7e8;font-size:12px;margin-top:6px">Workers 不能直连 MySQL，备份以 JSON 导出/恢复，Cron 每天自动在 KV 存一份快照。</div></div></div>
 <script>
 function setFont(z){document.body.style.zoom=z;localStorage.pmfont=z}
 function setSkin(f){document.body.style.filter=f;localStorage.pmskin=f}
