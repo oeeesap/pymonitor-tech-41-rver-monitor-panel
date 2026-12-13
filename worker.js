@@ -139,8 +139,17 @@ export default{
       if(!authed(req,env))return new Response('请先登录',{status:401});
       const m=u.pathname.match(/^\/p\/(https?)\/(.+)$/); if(!m)return new Response('bad',{status:400});
       const target=`${m[1]}://${m[2]}${u.search}`;
-      const r=await fetch(target,{headers:{'User-Agent':req.headers.get('User-Agent')||'Mozilla/5.0'}});
-      return new Response(r.body,{status:r.status,headers:{'Content-Type':r.headers.get('Content-Type')||'text/html'}});
+      const r=await fetch(target,{headers:{'User-Agent':req.headers.get('User-Agent')||'Mozilla/5.0','Accept-Language':'zh-CN,zh;q=0.9'}});
+      const ct=r.headers.get('Content-Type')||'text/html';
+      if(ct.includes('text/html')){
+        let html=await r.text(); const base=new URL(target);
+        const px=v=>{try{const x=new URL(v,base);return '/p/'+x.protocol.slice(0,-1)+'/'+x.host+x.pathname+x.search;}catch(e){return v;}};
+        html=html.replace(/<base[^>]*>/gi,'');
+        html=html.replace(/(href|src|action)=(["'])([^"']+)\2/gi,(a,at,q,v)=>/^(#|data:|javascript:|mailto:)/i.test(v)?a:`${at}=${q}${px(v)}${q}`);
+        html=html.replace(/url\((["']?)([^)"']+)\1\)/gi,(a,q,v)=>/^data:/i.test(v)?a:`url(${q}${px(v)}${q})`);
+        return new Response(html,{status:r.status,headers:{'Content-Type':ct}});
+      }
+      return new Response(r.body,{status:r.status,headers:{'Content-Type':ct}});
     }
     if(req.method==='POST'){
       if(!authed(req,env))return new Response('请先登录',{status:401});
