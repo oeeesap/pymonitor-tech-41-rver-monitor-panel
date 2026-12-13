@@ -18,11 +18,15 @@ async function runChecks(env){
   const list=await load(env); if(!list.length)return;
   const out=await Promise.all(list.map(checkOne));
   // 状态变化发 Telegram
-  let tgToken=env.TG_TOKEN,tgChat=env.TG_CHAT;try{const c=JSON.parse(await env.MONITORS.get('tg')||'{}');tgToken=tgToken||c.token;tgChat=tgChat||c.chat;}catch(e){} if(tgToken&&tgChat){
+  let tgToken=env.TG_TOKEN,tgChat=env.TG_CHAT;try{const c=JSON.parse(await env.MONITORS.get('tg')||'{}');tgToken=c.token||tgToken;tgChat=c.chat||tgChat;}catch(e){} if(tgToken&&tgChat){
     for(let i=0;i<out.length;i++){
-      if(list[i].up!==undefined&&list[i].up!==out[i].up){
+      // 用 alerted 标记避免重复推；新加监控首次就离线、或部署前已离线未推过的，都补推一次
+      const needFault=!out[i].up&&!list[i].alerted;
+      const needRecover=out[i].up&&list[i].alerted;
+      if(needFault||needRecover){
         const text=`${out[i].up?'✅ 恢复':'🔴 故障'} ${out[i].name}\n${out[i].url}\n${out[i].msg}`;
-        await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:tgChat,text})}).catch(()=>{});
+        const r=await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:tgChat,text})}).catch(()=>null);
+        if(r&&r.ok)out[i].alerted=needFault;
       }
     }
   }
@@ -144,7 +148,11 @@ export default{
       if(u.pathname==='/add'){let url=String(f.get('url')); if(!/^https?:\/\//.test(url))url='https://'+url;
         list.push({name:String(f.get('name')),url,group:String(f.get('group')||'默认分组'),codes:String(f.get('codes')||'200-399')}); await save(env,list);}
       if(u.pathname==='/tg'){await env.MONITORS.put('tg',JSON.stringify({token:String(f.get('token')||'').trim(),chat:String(f.get('chat')||'').trim()}));}
-      if(u.pathname==='/tgtest'){let tk=env.TG_TOKEN,ch=env.TG_CHAT;try{const c=JSON.parse(await env.MONITORS.get('tg')||'{}');tk=tk||c.token;ch=ch||c.chat;}catch(e){}if(tk&&ch)await fetch(`https://api.telegram.org/bot${tk}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:ch,text:'✅ PyMonitor Workers 电报推送测试成功'})}).catch(()=>{});}
+      if(u.pathname==='/tgtest'){let tk=env.TG_TOKEN,ch=env.TG_CHAT;try{const c=JSON.parse(await env.MONITORS.get('tg')||'{}');tk=c.token||tk;ch=c.chat||ch;}catch(e){}
+        let msg;
+        if(!tk||!ch)msg='❌ 还没保存 Bot Token / Chat ID，先在设置里填好点“保存电报推送”，再点测试。';
+        else{try{const r=await fetch(`https://api.telegram.org/bot${tk}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:ch,text:'✅ PyMonitor Workers 电报推送测试成功'})});const j=await r.json().catch(()=>({}));msg=j.ok?'✅ 测试消息已发出，去电报看看收到没。':`❌ 电报拒绝了：${j.description||('HTTP '+r.status)}。常见原因：Token 不对、Chat ID 不对、或还没给机器人发过 /start。`;}catch(e){msg='❌ 连不上电报接口：'+String(e.message||e).slice(0,120);}}
+        return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;background:#081a36;color:#eaf6ff;padding:24px;line-height:1.7"><p>${esc(msg)}</p><p><a href="/" style="color:#7dd3fc">← 返回 PyMonitor</a></p></body>`,{headers:{'Content-Type':'text/html;charset=utf-8'}});}
       if(u.pathname==='/addgroup'){const g=String(f.get('group')||'').trim();if(g){let gs=[];try{gs=JSON.parse(await env.MONITORS.get('groups')||'[]')}catch(e){}if(!gs.includes(g))gs.push(g);await env.MONITORS.put('groups',JSON.stringify(gs));}}
       if(u.pathname==='/delete'){list=list.filter(m=>m.url!==String(f.get('url'))); await save(env,list);}
       if(u.pathname==='/check'){await runChecks(env);}
