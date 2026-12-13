@@ -7,4 +7,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 RUN mkdir -p /app/data
 EXPOSE 3000
-CMD ["sh","-c","gunicorn --bind 0.0.0.0:${PORT:-3000} --workers 1 --threads 4 --timeout 120 main:app"]
+CMD ["sh","-c","gunicorn --bind 0.0.0.0:${PORT:-3000} --workers 1 --threads 24 --worker-class gthread --timeout 120 main:app"]

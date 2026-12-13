@@ -874,6 +874,11 @@ def api_server_ip():
 
 
 # ---- Web proxy (admin only, uses this server as egress) ----
+_proxy_dns_cache={}
+_proxy_session=requests.Session()
+_proxy_session.mount('https://', requests.adapters.HTTPAdapter(pool_connections=32, pool_maxsize=32, max_retries=0))
+_proxy_session.mount('http://', requests.adapters.HTTPAdapter(pool_connections=32, pool_maxsize=32, max_retries=0))
+_proxy_asset_cache={}
 def _proxy_target_ok(url):
     try:
         u=urlparse(url)
@@ -884,19 +889,54 @@ def _proxy_target_ok(url):
     host=u.hostname.lower()
     if host in ('localhost',) or host.endswith('.local') or host.endswith('.internal'):
         return False
+    _now=time.time(); _hit=_proxy_dns_cache.get(host)
+    if _hit and _now-_hit[0]<300:
+        return _hit[1]
     try:
         infos=socket.getaddrinfo(host, None)
     except OSError:
-        return False
+        _proxy_dns_cache[host]=(_now,False); return False
     for info in infos:
         try:
             ip=ipaddress.ip_address(info[4][0])
         except ValueError:
-            continue
-        _priv=[ipaddress.ip_network(n) for n in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','127.0.0.0/8','169.254.0.0/16','::1/128','fe80::/10','fc00::/7')]
-        if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified or any(ip in n for n in _priv):
             return False
+        # Only globally routable addresses: blocks loopback, LAN, link-local
+        # (incl. cloud metadata 169.254.169.254), CGNAT and reserved ranges.
+        if not ip.is_global and str(ip) not in ('198.18.0.1',) and not str(ip).startswith('198.18.'):
+            _proxy_dns_cache[host]=(_now,False); return False
+    _proxy_dns_cache[host]=(_now,True)
     return True
+
+_PROXY_MAX_BYTES=20*1024*1024  # free-tier RAM is small; cap proxied bodies
+
+def _proxy_fetch(url, method, data, headers):
+    """Fetch url, re-validating every redirect hop against _proxy_target_ok
+    so a public URL cannot bounce the proxy into the internal network."""
+    for _ in range(6):
+        if not _proxy_target_ok(url):
+            raise ValueError('目标地址不允许（仅支持公网 http/https）')
+        r=_proxy_session.request(method, url, data=data, headers=headers,
+                           timeout=25, allow_redirects=False, stream=True)
+        if r.status_code in (301,302,303,307,308) and r.headers.get('Location'):
+            nxt=urljoin(url, r.headers['Location'])
+            r.close()
+            if r.status_code in (301,302,303):
+                method, data='GET', None
+            url=nxt
+            continue
+        return r, url
+    raise ValueError('重定向次数过多')
+
+def _proxy_read(r):
+    chunks, total=[], 0
+    for chunk in r.iter_content(65536):
+        total+=len(chunk)
+        if total>_PROXY_MAX_BYTES:
+            r.close()
+            raise ValueError('目标内容过大（超过 20MB），代理已中止')
+        chunks.append(chunk)
+    return b''.join(chunks)
 
 def _proxy_rewrite(html, base):
     def repl(m):
@@ -929,19 +969,27 @@ def web_proxy():
         return Response('目标地址不允许或无法解析（仅支持公网 http/https）', status=400, mimetype='text/plain; charset=utf-8')
     headers={'User-Agent': request.headers.get('User-Agent','Mozilla/5.0'),
              'Accept': request.headers.get('Accept','*/*'),
-             'Accept-Language': request.headers.get('Accept-Language','zh-CN,zh;q=0.9,en;q=0.8')}
+             'Accept-Language': request.headers.get('Accept-Language','zh-CN,zh;q=0.9,en;q=0.8'), 'Accept-Encoding':'gzip, deflate'}
+    data={k:v for k,v in request.form.items() if k!='url'} if request.method=='POST' else None
+    _cacheable=request.method=='GET' and re.search(r'\.(?:png|jpe?g|gif|webp|svg|ico|css|js|woff2?)(?:\?|$)', url, re.I)
+    if _cacheable:
+        _hit=_proxy_asset_cache.get(url)
+        if _hit and time.time()-_hit[0]<600:
+            resp=Response(_hit[2], status=200, content_type=_hit[1])
+            resp.headers['Cache-Control']='public, max-age=600'
+            resp.headers['Content-Security-Policy']='sandbox allow-scripts allow-forms allow-popups allow-downloads'
+            return resp
     try:
-        if request.method=='POST':
-            data={k:v for k,v in request.form.items() if k!='url'}
-            r=requests.post(url, data=data, headers=headers, timeout=25, allow_redirects=True)
-        else:
-            r=requests.get(url, headers=headers, timeout=25, allow_redirects=True)
+        r, final=_proxy_fetch(url, request.method, data, headers)
+        raw=_proxy_read(r)
+    except ValueError as e:
+        return Response(str(e), status=400, mimetype='text/plain; charset=utf-8')
     except requests.RequestException as e:
         return Response(f'代理请求失败：{e}', status=502, mimetype='text/plain; charset=utf-8')
     ctype=r.headers.get('Content-Type','application/octet-stream')
-    final=r.url
+    text=raw.decode(r.encoding or 'utf-8', errors='replace')
     if 'text/html' in ctype:
-        body=_proxy_rewrite(r.text, final)
+        body=_proxy_rewrite(text, final)
         bar=('<div style="position:sticky;top:0;z-index:99999;background:#0b2a4a;color:#dff1ff;'
              'padding:8px 12px;font:14px sans-serif;display:flex;gap:8px;align-items:center">'
              '<b>PyMonitor 代理</b><span style="opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'
@@ -949,10 +997,20 @@ def web_proxy():
         body=re.sub(r'(<body[^>]*>)', r'\1'+bar, body, count=1, flags=re.I) if re.search(r'<body', body, re.I) else bar+body
         resp=Response(body, status=r.status_code, mimetype='text/html; charset=utf-8')
     elif 'text/css' in ctype:
-        resp=Response(_proxy_rewrite(r.text, final), status=r.status_code, mimetype='text/css; charset=utf-8')
+        resp=Response(_proxy_rewrite(text, final), status=r.status_code, mimetype='text/css; charset=utf-8')
     else:
-        resp=Response(r.content, status=r.status_code, content_type=ctype)
+        resp=Response(raw, status=r.status_code, content_type=ctype)
+    if _cacheable and r.status_code==200 and len(raw)<3*1024*1024:
+        if sum(len(v[2]) for v in _proxy_asset_cache.values())>20*1024*1024:
+            _proxy_asset_cache.clear()
+        _proxy_asset_cache[url]=(time.time(), ctype, raw if 'text/css' not in ctype else resp.get_data())
+        resp.headers['Cache-Control']='public, max-age=600'
     resp.headers['X-Content-Type-Options']='nosniff'
+    # Proxied pages are served from the panel's own origin; sandbox them into
+    # an opaque origin (no allow-same-origin) so their scripts cannot use the
+    # admin session to call panel endpoints such as /settings.
+    resp.headers['Content-Security-Policy']='sandbox allow-scripts allow-forms allow-popups allow-downloads'
+    resp.headers['Referrer-Policy']='no-referrer'
     return resp
 
 @app.route("/settings", methods=["GET", "POST"])
